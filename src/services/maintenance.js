@@ -63,11 +63,25 @@ async function verifyAudit(db) {
   return result;
 }
 
-/** Secrets saved by an earlier version as plain text are encrypted. Returns how many. */
+/**
+ * Secrets saved by an earlier version as plain text are encrypted, and secrets encrypted more than once are stored back with one layer.
+ * Returns how many were changed. (1.28.1-1.28.4 only recognised "v1:" values here, so with DATA_KEY set every "v2:" secret was
+ * encrypted again each time the worker started, and two-step sign-in failed with "Invalid base32".)
+ */
 async function protectTotpSecrets(db) {
-  const rows = (await db.query(`select id, totp_secret from users where totp_secret is not null and totp_secret <> '' and totp_secret not like 'v1:%'`)).rows;
-  for (const r of rows) await db.query('update users set totp_secret = $2 where id = $1', [r.id, twofactor.protect(r.totp_secret)]);
-  return rows.length;
+  const rows = (await db.query(`select id, totp_secret from users where totp_secret is not null and totp_secret <> ''`)).rows;
+  let n = 0;
+  for (const r of rows) {
+    let v = r.totp_secret;
+    if (twofactor.isEncrypted(v)) {
+      const plain = twofactor.reveal(v);
+      if (!plain) continue;                                  // cannot be read: left for an administrator to reset
+      if (!twofactor.isEncrypted(require('../lib/secrets').decrypt(v) || '')) continue;   // already one layer
+      v = twofactor.protect(plain);
+    } else v = twofactor.protect(v);
+    await db.query('update users set totp_secret = $2 where id = $1', [r.id, v]); n += 1;
+  }
+  return n;
 }
 
 /** The whole daily run. Each part is independent: one failing does not stop the others. */

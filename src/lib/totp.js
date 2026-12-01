@@ -40,6 +40,7 @@ function code(secret, timeMs = Date.now(), step = 30, digits = 6) {
 function matchStep(secret, supplied, timeMs = Date.now(), window = 1) {
   const s = String(supplied || '').replace(/\s+/g, '');
   if (!/^\d{6}$/.test(s) || !secret) return null;
+  if (!/^[A-Z2-7]+=*$/i.test(String(secret).replace(/\s+/g, ''))) return null;   // an unreadable secret is a wrong code, not a crash
   let found = null;
   for (let i = -window; i <= window; i++) {
     const c = code(secret, timeMs + i * 30000);

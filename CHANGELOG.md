@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.5 — two-step sign-in failed after upgrading ("Something went wrong", 500)
+- **Two-step secrets were encrypted again every time the worker started.** The start-up job that encrypts secrets saved by older versions only recognised the `v1:` format. Once `DATA_KEY` was set (the installer adds it since 1.28.1), secrets moved to `v2:`, and that job wrapped each one in another layer of encryption at every worker start. Entering the authenticator code then failed with a 500 ("Invalid base32" in the log).
+- The layers are now taken off when a code is checked, so affected people can sign in again with their existing authenticator app (nobody has to set it up again). The worker stores every secret back with a single layer when it starts, and a secret is never encrypted twice.
+- An unreadable secret now gives "That code is not correct." instead of a server error.
+
 ## 1.28.4 — "502 Bad Gateway" after upgrading on Oracle Linux 9
 - **nginx could not reach the application under SELinux.** 1.28.1 replaced the general "nginx may make network connections" setting with a label on port 3000 only. On Oracle Linux / RHEL 9 the base policy already assigns ports 3000-3001 to `ntop_port_t`, and that wins over the local label, so nginx was refused (`connect() to 127.0.0.1:3000 failed (13: Permission denied)`) and every page showed 502. The installer now uses the port label only when no other type claims the port, and otherwise turns `httpd_can_network_connect` back on.
 - **The installer now checks the site the way a browser reaches it, through nginx**, not only the application's own port. If SELinux still blocks nginx it switches the setting on and checks again; if the site is still unreachable it stops with the nginx log instead of reporting success.
