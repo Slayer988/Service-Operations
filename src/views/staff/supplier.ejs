@@ -32,7 +32,7 @@
 <% if (links.length) { %>
 <table class="grid"><thead><tr><th>On</th><th>Role</th><th>Added</th><th></th></tr></thead><tbody>
 <% links.forEach(function (l) { %><tr>
-<td><% if (l.project_id) { %>Project <a href="/projects/<%= l.project_id %>"><%= l.project_ref %></a> <%= l.project_name %><% } else { %>Tender <a href="/tenders/<%= l.tender_id %>"><%= l.tender_ref %></a> <%= l.tender_title %><% } %></td>
+<td><% if (l.project_id) { %>Project <% if (can('project.view')) { %><a href="/projects/<%= l.project_id %>"><%= l.project_ref %></a><% } else { %><%= l.project_ref %><% } %> <%= l.project_name %><% } else { %>Tender <% if (can('tender.view')) { %><a href="/tenders/<%= l.tender_id %>"><%= l.tender_ref %></a><% } else { %><%= l.tender_ref %><% } %> <%= l.tender_title %><% } %></td>
 <td><%= l.role || '—' %></td><td><%= fmt.date(l.created_at) %><br><small><%= l.added_by_name || '' %></small></td>
 <td><% if (canManage) { %><form method="post" action="/suppliers/links/<%= l.id %>/delete" class="inline" data-confirm="Remove <%= s.name %> from this <%= l.project_id ? 'project' : 'tender' %>?"><%- include('../partials/csrf') %><input type="hidden" name="back" value="/suppliers/<%= s.id %>#work"><button class="btn ghost small" type="submit">Remove</button></form><% } %></td></tr><% }) %>
 </tbody></table>
@@ -59,7 +59,7 @@
 <section class="card" id="lpos"><h2>Purchase orders (LPO tracker)</h2>
 <%- include('../partials/lpo_tracker', { trk: trk, base: '/lpo?supplier=' + s.id + '&', current: '', money: money }) %>
 <% if (lpos.length) { %><table class="grid"><thead><tr><th>LPO</th><th>For</th><th>Project</th><th>Status</th><th class="num">Total</th><th>Date</th><th>Deliver by</th></tr></thead><tbody>
-<% lpos.forEach(function (x) { %><tr><td><a href="/lpo/<%= x.id %>"><%= x.ref %></a></td><td><%= x.title %></td><td><% if (x.project_id) { %><a href="/projects/<%= x.project_id %>"><%= x.project_ref %></a><% } else { %>—<% } %></td><td><span class="tag <%= x.status === 'cancelled' ? 'grey' : (x.status === 'draft' ? 'warn' : (x.status === 'issued' ? 'blue' : '')) %>"><%= PO.STATUS_LABELS[x.status] %></span></td><td class="num"><%= x.currency %> <%= money(x.total) %></td><td><%= fmt.date(x.issue_date) %></td><td><%= x.delivery_date ? fmt.date(x.delivery_date) : '—' %><% if (x.late) { %> <span class="tag bad">late</span><% } %></td></tr><% }) %>
+<% lpos.forEach(function (x) { %><tr><td><% if (can('lpo.view')) { %><a href="/lpo/<%= x.id %>"><%= x.ref %></a><% } else { %><%= x.ref %><% } %></td><td><%= x.title %></td><td><% if (x.project_id) { %><% if (can('project.view')) { %><a href="/projects/<%= x.project_id %>"><%= x.project_ref %></a><% } else { %><%= x.project_ref %><% } %><% } else { %>—<% } %></td><td><span class="tag <%= x.status === 'cancelled' ? 'grey' : (x.status === 'draft' ? 'warn' : (x.status === 'issued' ? 'blue' : '')) %>"><%= PO.STATUS_LABELS[x.status] %></span></td><td class="num"><%= x.currency %> <%= money(x.total) %></td><td><%= fmt.date(x.issue_date) %></td><td><%= x.delivery_date ? fmt.date(x.delivery_date) : '—' %><% if (x.late) { %> <span class="tag bad">late</span><% } %></td></tr><% }) %>
 </tbody></table>
 <p class="muted"><a href="/lpo?supplier=<%= s.id %>&status=all">Open their orders in the LPO list</a> (filter, export to Excel or PDF).</p><% } else { %><p class="empty">No purchase orders yet.</p><% } %>
 </section>

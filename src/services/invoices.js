@@ -71,9 +71,10 @@ async function addEvent(db, id, actor, text) {
 /** What this invoice billed: contract instalments and time entries (grouped per ticket). */
 async function billed(db, id, user = null) {
   const subj = user ? `case when ${perms.ticketVisibility(user, 't')} then t.subject else '(Security queue)' end` : 't.subject';
+  const vis = user ? perms.ticketVisibility(user, 't') : 'true';
   return {
     instalments: (await db.query(`select cp.*, c.reference as contract_ref from contract_payments cp join contracts c on c.id = cp.contract_id where cp.invoice_id = $1 order by cp.due_date`, [id])).rows,
-    time: (await db.query(`select t.id, t.ref, ${subj} as subject, sum(tt.minutes)::int as minutes, count(*)::int as entries from ticket_time tt join tickets t on t.id = tt.ticket_id
+    time: (await db.query(`select t.id, t.ref, ${subj} as subject, (${vis}) as visible, sum(tt.minutes)::int as minutes, count(*)::int as entries from ticket_time tt join tickets t on t.id = tt.ticket_id
                             where tt.invoice_id = $1 group by t.id order by t.ref`, [id])).rows,
   };
 }

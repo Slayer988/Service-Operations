@@ -22,8 +22,8 @@
 <dl class="facts">
   <dt>Warranty</dt><dd><%- cover(a.warranty_until) %></dd>
   <dt>Expires / end of support</dt><dd><%- cover(a.expires_on) %></dd>
-  <dt>Covered by contract</dt><dd><% if (a.contract_id) { %><a href="/contracts/<%= a.contract_id %>"><%= a.contract_reference %></a> <%= a.contract_title %><% } else { %><span class="muted">no contract</span><% } %></dd>
-  <dt>Purchased</dt><dd><%= a.purchase_date ? fmt.date(a.purchase_date) : '—' %><% if (a.supplier_name) { %> from <a href="/suppliers/<%= a.supplier_id %>"><%= a.supplier_name %></a><% } %><% if (a.po_ref) { %>, <a href="/lpo/<%= a.purchase_order_id %>"><%= a.po_ref %></a><% } %></dd>
+  <dt>Covered by contract</dt><dd><% if (a.contract_id) { %><% if (can('contract.view')) { %><a href="/contracts/<%= a.contract_id %>"><%= a.contract_reference %></a><% } else { %><%= a.contract_reference %><% } %> <%= a.contract_title %><% } else { %><span class="muted">no contract</span><% } %></dd>
+  <dt>Purchased</dt><dd><%= a.purchase_date ? fmt.date(a.purchase_date) : '—' %><% if (a.supplier_name) { %> from <% if (can('supplier.view')) { %><a href="/suppliers/<%= a.supplier_id %>"><%= a.supplier_name %></a><% } else { %><%= a.supplier_name %><% } %><% } %><% if (a.po_ref) { %>, <% if (can('lpo.view')) { %><a href="/lpo/<%= a.purchase_order_id %>"><%= a.po_ref %></a><% } else { %><%= a.po_ref %><% } %><% } %></dd>
 </dl></section>
 <% if (a.notes) { %><section class="card"><h2>Notes</h2><p class="pre"><%= a.notes %></p></section><% } %>
 <section class="card" id="tickets"><h2>Tickets about it</h2>

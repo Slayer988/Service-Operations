@@ -6,7 +6,8 @@
 <% if (showSupplier) { %><td><a href="/suppliers/<%= d.supplier_id %>"><%= d.supplier_name %></a></td><% } %>
 <td><%= d.kind_label %></td><td><%= d.reference || '—' %></td><td class="num"><%= d.amount !== null && d.amount !== undefined ? d.currency + ' ' + Number(d.amount).toLocaleString('en-US', { minimumFractionDigits: 2 }) : '—' %></td>
 <td><%= d.doc_date ? fmt.date(d.doc_date) : '—' %><% if (d.valid_until) { %><br><small>valid until <%= fmt.date(d.valid_until) %></small><% } %></td>
-<td><%- [d.project_ref ? '<a href="/projects/' + d.project_id + '">' + d.project_ref + '</a>' : '', d.tender_ref ? '<a href="/tenders/' + d.tender_id + '">' + d.tender_ref + '</a>' : '', d.lpo_ref ? '<a href="/lpo/' + d.purchase_order_id + '">' + d.lpo_ref + '</a>' : ''].filter(Boolean).join(' · ') || '—' %></td>
+<td><% var refs = [[d.project_ref, '/projects/' + d.project_id, 'project.view'], [d.tender_ref, '/tenders/' + d.tender_id, 'tender.view'], [d.lpo_ref, '/lpo/' + d.purchase_order_id, 'lpo.view']].filter(function (x) { return x[0]; }); %>
+<% if (!refs.length) { %>—<% } %><% refs.forEach(function (x, i) { %><%= i ? ' · ' : '' %><% if (can(x[2])) { %><a href="<%= x[1] %>"><%= x[0] %></a><% } else { %><%= x[0] %><% } %><% }) %></td>
 <td><%= fmt.date(d.uploaded_at) %><br><small><%= d.uploader || '' %></small></td>
 <td><% if (canLpo && d.kind === 'quote') { %><a class="btn ghost small" href="/lpo/new?supplier_doc=<%= d.id %>">Raise LPO</a><% } %></td></tr>
 <% }) %></tbody></table>

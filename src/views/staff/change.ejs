@@ -11,7 +11,7 @@
   <dt>Window</dt><dd><%= c.planned_start ? fmt.dt(c.planned_start) + ' to ' + fmt.dt(c.planned_end) : 'not planned yet' %></dd>
   <% if (c.actual_start) { %><dt>Actual</dt><dd><%= fmt.dt(c.actual_start) %><%= c.actual_end ? ' to ' + fmt.dt(c.actual_end) : ', still running' %></dd><% } %>
   <dt>Owner / by</dt><dd><%= c.owner_name || '—' %> / <%= c.implementer_name || '—' %></dd>
-  <% if (c.problem_ref) { %><dt>Fixes</dt><dd><a href="/problems/<%= c.problem_id %>"><%= c.problem_ref %></a> <%= c.problem_title %></dd><% } %>
+  <% if (c.problem_ref) { %><dt>Fixes</dt><dd><% if (can('problem.view')) { %><a href="/problems/<%= c.problem_id %>"><%= c.problem_ref %></a><% } else { %><%= c.problem_ref %><% } %> <%= c.problem_title %></dd><% } %>
   <dt>What and why</dt><dd class="pre"><%= c.description || '—' %></dd><dt>Impact</dt><dd class="pre"><%= c.impact || '—' %></dd>
   <dt>Plan</dt><dd class="pre"><%= c.implementation_plan || '—' %></dd><dt>Back-out</dt><dd class="pre"><%= c.backout_plan || '—' %></dd><dt>Check</dt><dd class="pre"><%= c.test_plan || '—' %></dd>
   <% if (c.outcome) { %><dt>Outcome</dt><dd class="pre"><%= c.outcome %></dd><% } %>

@@ -216,4 +216,10 @@ async function isApprover(db, user) {
   return perms.hasRole(user, [...r.quote.roles, ...r.lpo.roles, ...r.lpo.l2Roles]);
 }
 
-module.exports = { DONE_VERB, DEFAULTS, KEYS, APPROVER_ROLES, STATUS_LABELS, ENTITY_LABEL, parseLimits, formatLimits, rules, required, state, load, request, decide, withdraw, assertApproved, waitingFor, isApprover, canDecide };
+/** The decisions taken on an item, for its page once it is no longer a draft (the Approvals page links there). */
+async function history(db, entity, id) {
+  return (await db.query(`select a.*, rq.name as requested_by_name, dc.name as decided_by_name from approvals a join users rq on rq.id = a.requested_by left join users dc on dc.id = a.decided_by
+                           where a.entity = $1 and a.entity_id = $2 and a.status <> 'withdrawn' order by a.id`, [entity, id])).rows;
+}
+
+module.exports = { history, DONE_VERB, DEFAULTS, KEYS, APPROVER_ROLES, STATUS_LABELS, ENTITY_LABEL, parseLimits, formatLimits, rules, required, state, load, request, decide, withdraw, assertApproved, waitingFor, isApprover, canDecide };

@@ -17,7 +17,7 @@
 <table class="grid"><thead><tr><th>Quote</th><th>Title</th><th>Customer / prospect</th><th>Opportunity</th><th>Status</th><th class="num">Total</th><th>Date</th><th>Valid until</th><th>Owner</th></tr></thead><tbody>
 <% rows.forEach(function (r) { %>
 <tr><td><a href="/quotes/<%= r.id %>"><%= Q.label(r) %></a></td><td><%= r.title %></td><td><%= r.org || '—' %></td>
-<td><%- r.opportunity_ref ? '<a href="/pipeline/' + r.opportunity_id + '">' + r.opportunity_ref + '</a>' : '—' %></td>
+<td><% if (!r.opportunity_ref) { %>—<% } else if (can('pipeline.view')) { %><a href="/pipeline/<%= r.opportunity_id %>"><%= r.opportunity_ref %></a><% } else { %><%= r.opportunity_ref %><% } %></td>
 <td><span class="tag <%= tone(r.status) %>"><%= Q.STATUS_LABELS[r.status] %></span></td><td class="num"><%= r.currency %> <%= Q.fmtMoney(r.total) %></td>
 <td><%= fmt.date(r.issue_date) %></td><td><%= fmt.date(r.valid_until) %></td><td><%= r.owner_name %></td></tr>
 <% }) %></tbody></table>

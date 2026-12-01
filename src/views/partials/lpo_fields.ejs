@@ -2,7 +2,7 @@
 <div class="grid2">
 <p><label for="lf_supplier">Supplier / contractor</label><select id="lf_supplier" name="supplier_id" required><option value="">Choose…</option>
 <% suppliers.forEach(function (s) { %><option value="<%= s.id %>" <%= String(form.supplier_id) === String(s.id) ? 'selected' : '' %>><%= s.name %> (<%= s.code %>)</option><% }) %></select>
-<small>Only active suppliers. <a href="/suppliers/new">Add one to the register</a>.</small></p>
+<small>Only active suppliers.<% if (can('supplier.manage')) { %> <a href="/suppliers/new">Add one to the register</a>.<% } %></small></p>
 <p><label for="lf_title">For (what is ordered)</label><input id="lf_title" name="title" maxlength="200" required value="<%= form.title || '' %>"></p>
 <p><label for="lf_doc">Against their quote</label><select id="lf_doc" name="supplier_doc_id"><option value="">—</option>
 <% supplierQuotes.forEach(function (d) { %><option value="<%= d.id %>" <%= String(form.supplier_doc_id) === String(d.id) ? 'selected' : '' %>><%= d.supplier_name %> · <%= d.reference || d.filename %><%= d.amount ? ' · ' + d.currency + ' ' + Number(d.amount).toLocaleString('en-US') : '' %></option><% }) %></select></p>

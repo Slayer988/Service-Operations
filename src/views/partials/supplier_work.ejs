@@ -13,11 +13,11 @@
 <form method="post" action="/suppliers/links" class="rowform"><%- include('csrf') %><input type="hidden" name="<%= swType %>_id" value="<%= swId %>"><input type="hidden" name="back" value="/<%= swType %>s/<%= swId %>#suppliers">
 <select name="supplier_id" aria-label="Supplier or contractor" required><option value="">Add from the register…</option><% swSuppliers.forEach(function (s) { %><option value="<%= s.id %>"><%= s.name %> (<%= s.kind_label %>)</option><% }) %></select>
 <input name="role" maxlength="200" placeholder="Role, e.g. cabling subcontractor" aria-label="Role"><button class="btn ghost" type="submit">Add</button>
-<a class="muted" href="/suppliers/new">Not in the register?</a></form>
+<% if (can('supplier.manage')) { %><a class="muted" href="/suppliers/new">Not in the register?</a><% } else { %><span class="muted">Not in the register? Ask procurement to add it.</span><% } %></form>
 <% } %>
 <% if (sw.docs.length) { %><h3>Their documents for this <%= swType %></h3><%- include('supplier_docs', { docs: sw.docs, showSupplier: true, canLpo: swCanLpo }) %><% } %>
 <% if (sw.lpos.length) { %><h3>Purchase orders</h3>
 <table class="grid"><thead><tr><th>LPO</th><th>To</th><th>For</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>
-<% sw.lpos.forEach(function (x) { %><tr><td><a href="/lpo/<%= x.id %>"><%= x.ref %></a></td><td><%= x.supplier_name %></td><td><%= x.title %></td><td><%= x.status %></td><td class="num"><%= x.currency %> <%= Number(x.total).toLocaleString('en-US', { minimumFractionDigits: 2 }) %></td></tr><% }) %>
+<% sw.lpos.forEach(function (x) { %><tr><td><% if (can('lpo.view')) { %><a href="/lpo/<%= x.id %>"><%= x.ref %></a><% } else { %><%= x.ref %><% } %></td><td><%= x.supplier_name %></td><td><%= x.title %></td><td><%= x.status %></td><td class="num"><%= x.currency %> <%= Number(x.total).toLocaleString('en-US', { minimumFractionDigits: 2 }) %></td></tr><% }) %>
 </tbody></table><% } %>
 </section>

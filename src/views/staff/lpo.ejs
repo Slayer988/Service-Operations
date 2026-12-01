@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
 <% var tone = function (s) { return s === 'cancelled' ? 'grey' : (s === 'draft' ? 'warn' : (s === 'issued' ? 'blue' : '')); }; %>
-<p><a href="/lpo">← Suppliers & Contractors: purchase orders</a> · <a href="/suppliers/<%= po.supplier_id %>">← <%= po.supplier_name %></a><% if (po.project_id) { %> · <a href="/projects/<%= po.project_id %>#suppliers">← Project <%= po.project_ref %></a><% } %></p>
+<p><a href="/lpo">← Suppliers & Contractors: purchase orders</a> · <a href="/suppliers/<%= po.supplier_id %>">← <%= po.supplier_name %></a><% if (po.project_id && can('project.view')) { %> · <a href="/projects/<%= po.project_id %>#suppliers">← Project <%= po.project_ref %></a><% } %></p>
 <div class="head"><h1><%= po.ref %> <span class="tag <%= tone(po.status) %>"><%= PO.STATUS_LABELS[po.status] %></span></h1>
 <a class="btn" href="/lpo/<%= po.id %>/pdf"><%= po.status === 'draft' ? 'Download draft PDF' : 'Download PDF' %></a></div>
 <p class="muted"><%= po.title %> · to <a href="/suppliers/<%= po.supplier_id %>"><%= po.supplier_name %></a> · raised by <%= po.owner_name %><%= po.issued_at ? ' · issued ' + fmt.date(po.issued_at) + ' by ' + (po.issued_by_name || '') : '' %></p>
@@ -13,7 +13,7 @@
 <% if (po.supplier_doc_id || po.contract_id || po.project_id || po.tender_id || po.customer_quote_id) { %><p class="against">Against:
 <% if (po.supplier_doc_id) { %><span>their quote <a href="/suppliers/<%= po.supplier_id %>#documents"><%= po.supplier_doc_ref || po.supplier_doc_file || 'quote' %></a></span><% } %>
 <% if (po.contract_id) { %><span>contract <a href="/contracts/<%= po.contract_id %>"><%= po.contract_ref %></a></span><% } %>
-<% if (po.project_id) { %><span>project <a href="/projects/<%= po.project_id %>"><%= po.project_ref %></a> <%= po.project_name %></span><% } %>
+<% if (po.project_id) { %><span>project <% if (can('project.view')) { %><a href="/projects/<%= po.project_id %>"><%= po.project_ref %></a><% } else { %><%= po.project_ref %><% } %> <%= po.project_name %></span><% } %>
 <% if (po.tender_id) { %><span>tender <a href="/tenders/<%= po.tender_id %>"><%= po.tender_ref %></a></span><% } %>
 <% if (po.customer_quote_id) { %><span>our quote <a href="/quotes/<%= po.customer_quote_id %>"><%= po.customer_quote_ref %><%= po.customer_quote_revision > 1 ? ' R' + po.customer_quote_revision : '' %></a></span><% } %></p><% } %>
 <% if (po.decision_note && ['cancelled','closed'].includes(po.status)) { %><p class="banner"><%= PO.STATUS_LABELS[po.status] %>: <%= po.decision_note %></p><% } %>

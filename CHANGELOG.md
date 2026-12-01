@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.28.2 — links and buttons checked
+Every link and button was followed as 17 different users (every staff role, customer administrators and users): about 3,000 pages and 124,000 links and buttons, with 8 records of each kind per person so drafts, issued, closed and other states were all seen.
+- **Links only for those who can open them.** Links in about 25 places led to "Not allowed" or "Not found" for some roles. They now show as plain text for people whose role does not open the target: opportunities on quotes (finance, procurement); projects on orders, invoices and supplier pages (finance, bids); orders on projects, assets and supplier pages (engineers, BD, contract managers); invoices on projects and contracts (procurement, BD); contracts and suppliers on asset pages (agents, engineers, SOC); tenders on supplier pages (engineers); problems on change pages (department heads); tickets on problems, knowledge-base articles and invoices (roles without ticket access). The knowledge-base list "Tickets this article was used for" is shown only to those who see tickets. "Add a supplier" links show only to those who can add one.
+- **Security-queue tickets** billed on an invoice are not linked for those who cannot open them (they already showed "(Security queue)").
+- **Approvals page → quote, order or change:** the link went to an approval section that disappears once the item is sent, issued or scheduled. Those pages now show an **Approval history** there.
+- E-mail links, the links the pages' scripts use, and every form's destination were checked too: all correct.
+- A crawler test now runs with every build: for eight kinds of user it follows every link and fails if one answers 403, 404 or 500, an #anchor is missing, or a form posts to an address that does not exist.
+
 ## 1.28.1 — security fixes
 Every finding of the 1.28.0 security audit that can be fixed in the application or the installer (migration 028).
 - **H1 Files on internal notes no longer reach customers.** A file added with an internal note is internal (marked *Internal* for staff); customers never see it listed and get 404 if they try to download it. The migration marks files already stored alongside an internal note (same ticket, same staff author, within 2 minutes) as internal.

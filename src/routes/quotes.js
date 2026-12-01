@@ -90,11 +90,12 @@ router.get('/quotes/:id(\\d+)', ...view, load(async (req, res, quote) => {
   const lines = await Q.lines(db0, quote.id);
   const canManage = perms.can(req.user, 'quote.manage');
   const ap = quote.status === 'draft' ? await A.state(db0, 'quote', await A.load(db0, 'quote', quote.id)) : null;
+  const apHistory = ap ? [] : await A.history(db0, 'quote', quote.id);
   let moves = canManage ? Q.MOVES[quote.status] : [];
   if (ap && ap.needed.length && !ap.complete) moves = moves.filter((m) => m !== 'sent');
   res.render('staff/quote', {
     title: Q.label(quote), quote, lines, events: await Q.events(db0, quote.id), revisions: await Q.revisions(db0, quote.ref), Q, canManage,
-    editable: canManage && quote.status === 'draft', moves, ap, apDecider: apDecider(req.user, ap, quote.owner_id), A, roleLabels: perms.ROLE_LABELS, revisable: canManage && Q.REVISABLE.includes(quote.status),
+    editable: canManage && quote.status === 'draft', moves, ap, apHistory, apDecider: apDecider(req.user, ap, quote.owner_id), A, roleLabels: perms.ROLE_LABELS, revisable: canManage && Q.REVISABLE.includes(quote.status),
     blankRows: Math.max(3, 8 - lines.length), money: Q.fmtMoney, ...(await formData()),
   });
 }));

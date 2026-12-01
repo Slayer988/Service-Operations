@@ -2852,3 +2852,50 @@ test('1.28.1 audit low findings: forced password change, lean sessions, clean er
   page = await ca.post('/portal/users', { name: 'Probe', email: ctx.aUser.email, role: 'customer_user' });
   assert.ok(page.text.includes('already one of your users'));
 });
+
+// 1.28.2: every link and button a person is shown leads somewhere they may go. A crawler per role: links answer neither 403, 404 nor 500,
+// #anchors exist on the page they point to, and every form posts to a real route.
+test('1.28.2 links and buttons lead to the right places for every kind of user', async () => {
+  const app = require('../../src/app')();
+  const routes = [];
+  const walk = (stack, prefix = '') => { for (const l of stack) { if (l.route) { for (const m of Object.keys(l.route.methods)) routes.push({ m, p: prefix + l.route.path }); } else if (l.name === 'router' && l.handle.stack) { const mm = /^\^\\(\/[a-z-]+)/.exec(l.regexp.source); walk(l.handle.stack, mm ? prefix + mm[1] : prefix); } } };
+  walk(app._router.stack);
+  const re = (m) => routes.filter((r) => r.m === m).map((r) => new RegExp(`^${r.p.replace(/\(\\\\d\+\)/g, '').replace(/:[A-Za-z]+(\([^)]*\))?\??/g, '[^/]+')}$`));
+  const POST = re('post');
+  const SKIP = /^\/(logout|session\/expired|login|request\/finish)/;
+  const FILE = /\/pdf(\?|$)|\/export|[?&]format=|^\/attachments\/|^\/documents\/|\/download|^\/branding\/logo|\/template(\?|$)/;
+  const pat = (u) => u.split('?')[0].replace(/\/[A-Z]+-\d{4,6}/g, '/:ref').replace(/\/\d+/g, '/:id');
+  const dec = (s) => s.replace(/&amp;/g, '&');
+  const people = [[ctx.manager.email, '/'], [ctx.eng.email, '/'], [ctx.agent.email, '/'], [(await mkUser('crawl-fin@t.local', 'Crawl Fin', 'staff', 'finance')).email, '/'],
+    [(await mkUser('crawl-proc@t.local', 'Crawl Proc', 'staff', 'procurement')).email, '/'], [(await mkUser('crawl-bd@t.local', 'Crawl BD', 'staff', 'bd_manager')).email, '/'],
+    [ctx.aAdmin.email, '/portal'], [ctx.aUser.email, '/portal']];
+  const problems = [];
+  for (const [email, start] of people) {
+    const c = new Client(); await c.login(email);
+    const seen = new Set(); const per = {}; const queue = [start]; const pages = {}; const links = [];
+    let n = 0;
+    while (queue.length && n < 150) {
+      const url = queue.shift(); if (seen.has(url)) continue; seen.add(url);
+      const k = pat(url); per[k] = (per[k] || 0) + 1; if (per[k] > 2) continue;
+      const r = await c.get(url); n += 1;
+      pages[url] = { status: r.status, location: r.location, ids: new Set([...r.text.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1])) };
+      if (r.status !== 200) continue;
+      for (const m of r.text.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)) links.push({ from: url, href: dec(m[1]) });
+      for (const m of r.text.matchAll(/<form\b([^>]*)>/g)) {
+        const a = /\baction="([^"]*)"/.exec(m[1]); const meth = (/\bmethod="([^"]*)"/.exec(m[1]) || [null, 'get'])[1].toLowerCase();
+        if (meth === 'post') { const p = dec(a ? a[1] : url).split(/[?#]/)[0]; if (!POST.some((x) => x.test(p))) problems.push(`${email}: form posts to ${p} (no such route) on ${url}`); }
+      }
+      for (const m of r.text.matchAll(/<a\b[^>]*\bhref="(\/[^"#]*)/g)) { const h = dec(m[1]); if (!h.startsWith('//') && !SKIP.test(h) && !FILE.test(h) && !seen.has(h)) queue.push(h); }
+    }
+    for (const l of links) {
+      if (!l.href.startsWith('/') || l.href.startsWith('//') || SKIP.test(l.href) || FILE.test(l.href)) continue;
+      const [path, anchor] = l.href.split('#');
+      if (!pages[path]) { const r = await c.get(path); pages[path] = { status: r.status, location: r.location, ids: new Set([...r.text.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1])) }; }
+      const t = pages[path];
+      if (t.status >= 400) problems.push(`${email}: ${l.href} answers ${t.status} (link on ${l.from})`);
+      if (t.status === 302 && /^\/login/.test(t.location || '')) problems.push(`${email}: ${l.href} signs out (link on ${l.from})`);
+      if (anchor && t.status === 200 && !t.ids.has(anchor)) problems.push(`${email}: ${l.href} has no #${anchor} (link on ${l.from})`);
+    }
+  }
+  assert.deepEqual([...new Set(problems)], []);
+});

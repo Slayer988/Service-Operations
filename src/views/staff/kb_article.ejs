@@ -28,10 +28,10 @@
   </div>
 </section>
 <% } %>
-<section class="card"><h2>Tickets this article was used for</h2>
+<% if (can('ticket.view')) { %><section class="card"><h2>Tickets this article was used for</h2>
   <% if (linked.length) { %><ul class="plain"><% linked.forEach(function (t) { %><li><a href="/tickets/<%= t.ref %>"><%= t.ref %></a> <%= t.subject %>
     <% if (canLink) { %><form method="post" action="/kb/<%= a.code %>/unlink" class="inline"><%- include('../partials/csrf') %><input type="hidden" name="ref" value="<%= t.ref %>"><button class="btn ghost small" type="submit">Unlink</button></form><% } %></li><% }) %></ul>
   <% } else { %><p class="muted">None yet.</p><% } %>
   <% if (canLink) { %><form method="post" action="/kb/<%= a.code %>/link" class="testrow"><%- include('../partials/csrf') %><label for="kb_ref">Link a ticket</label><input id="kb_ref" name="ref" placeholder="INC-000123" maxlength="40" required><button class="btn ghost" type="submit">Link</button></form><% } %>
-</section>
+</section><% } %>
 <%- include('../partials/footer') %>

@@ -12,7 +12,7 @@
 <% if (rows.length) { %>
 <table class="grid"><thead><tr><th>LPO</th><th>Supplier / contractor</th><th>For</th><th>Project</th><th>Status</th><th class="num">Total</th><th>Date</th><th>Deliver by</th></tr></thead><tbody>
 <% rows.forEach(function (r) { %><tr><td><a href="/lpo/<%= r.id %>"><%= r.ref %></a></td><td><a href="/suppliers/<%= r.supplier_id %>"><%= r.supplier_name %></a></td><td><%= r.title %></td>
-<td><%- r.project_ref ? '<a href="/projects/' + r.project_id + '">' + r.project_ref + '</a>' : '—' %></td><td><span class="tag <%= tone(r.status) %>"><%= PO.STATUS_LABELS[r.status] %></span></td>
+<td><% if (!r.project_ref) { %>—<% } else if (can('project.view')) { %><a href="/projects/<%= r.project_id %>"><%= r.project_ref %></a><% } else { %><%= r.project_ref %><% } %></td><td><span class="tag <%= tone(r.status) %>"><%= PO.STATUS_LABELS[r.status] %></span></td>
 <td class="num"><%= r.currency %> <%= money(r.total) %></td><td><%= fmt.date(r.issue_date) %></td><td><%= r.delivery_date ? fmt.date(r.delivery_date) : '—' %><% if (r.late) { %> <span class="tag bad">late</span><% } %></td></tr><% }) %>
 </tbody></table>
 <% } else { %><p class="empty">No purchase orders match.</p><% } %>

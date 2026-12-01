@@ -34,4 +34,11 @@
     <p class="muted">It must be approved before it is <%= verb %>.</p>
   <% } %>
 </section>
+<% } else if (typeof apHistory !== 'undefined' && apHistory.length) { %>
+<section class="card" id="approval"><h2>Approval history</h2>
+<ul class="timeline"><% apHistory.forEach(function (r) { %><li><b><%= r.level > 1 ? 'Second approval' : 'Approval' %></b>
+  <% if (r.status === 'approved') { %>approved by <%= r.decided_by_name %>, <%= fmt.dt(r.decided_at) %><%= r.comment ? ': ' + r.comment : '' %>
+  <% } else if (r.status === 'rejected') { %>not approved by <%= r.decided_by_name %>, <%= fmt.dt(r.decided_at) %>: <%= r.comment %>
+  <% } else { %>asked for by <%= r.requested_by_name %>, <%= fmt.dt(r.requested_at) %> (<%= r.status %>)<% } %></li><% }) %></ul>
+</section>
 <% } %>

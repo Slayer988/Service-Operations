@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <% var tone = function (s) { return s === 'cancelled' ? 'grey' : (s === 'draft' ? 'warn' : (s === 'paid' ? '' : 'blue')); };
    var open = ['issued', 'part_paid'].includes(inv.status); var overdue = open && inv.due_date && String(inv.due_date instanceof Date ? inv.due_date.toISOString() : inv.due_date).slice(0, 10) < today; %>
-<p><a href="/invoices">← Invoices</a> · <a href="/customers/<%= inv.customer_id %>">← <%= inv.customer_name %></a><% if (inv.project_id) { %> · <a href="/projects/<%= inv.project_id %>">← Project <%= inv.project_ref %></a><% } %></p>
+<p><a href="/invoices">← Invoices</a> · <a href="/customers/<%= inv.customer_id %>">← <%= inv.customer_name %></a><% if (inv.project_id && can('project.view')) { %> · <a href="/projects/<%= inv.project_id %>">← Project <%= inv.project_ref %></a><% } %></p>
 <div class="head"><h1><%= inv.ref %> <span class="tag <%= tone(inv.status) %>"><%= INV.STATUS_LABELS[inv.status] %></span><% if (overdue) { %> <span class="tag bad">overdue</span><% } %></h1>
 <a class="btn" href="/invoices/<%= inv.id %>/pdf"><%= inv.status === 'draft' ? 'Download draft PDF' : 'Download PDF' %></a></div>
 <p class="muted"><%= inv.title %> · to <a href="/customers/<%= inv.customer_id %>"><%= inv.customer_name %></a> · raised by <%= inv.owner_name %><%= inv.issued_at ? ' · issued ' + fmt.date(inv.issued_at) + ' by ' + (inv.issued_by_name || '') : '' %></p>
@@ -14,7 +14,7 @@
 <% if (inv.contract_id || inv.quote_id || inv.project_id) { %><p class="against">Against:
 <% if (inv.contract_id) { %><span>contract <a href="/contracts/<%= inv.contract_id %>"><%= inv.contract_ref %></a></span><% } %>
 <% if (inv.quote_id) { %><span>our quote <a href="/quotes/<%= inv.quote_id %>"><%= inv.quote_ref %><%= inv.quote_revision > 1 ? ' R' + inv.quote_revision : '' %></a></span><% } %>
-<% if (inv.project_id) { %><span>project <a href="/projects/<%= inv.project_id %>"><%= inv.project_ref %></a> <%= inv.project_name %></span><% } %></p><% } %>
+<% if (inv.project_id) { %><span>project <% if (can('project.view')) { %><a href="/projects/<%= inv.project_id %>"><%= inv.project_ref %></a><% } else { %><%= inv.project_ref %><% } %> <%= inv.project_name %></span><% } %></p><% } %>
 <% if (inv.status === 'cancelled') { %><p class="banner">Cancelled<%= inv.decision_note ? ': ' + inv.decision_note : '.' %></p><% } %>
 
 <% if (canManage && inv.status === 'draft') { %>
@@ -87,7 +87,7 @@
 <% if (billed.instalments.length || billed.time.length) { %>
 <section class="card" id="billed"><h2>What this invoice bills</h2>
 <% if (billed.instalments.length) { %><h3>Contract instalments</h3><ul class="assets"><% billed.instalments.forEach(function (b) { %><li><a href="/contracts/<%= b.contract_id %>"><%= b.contract_ref %></a> <%= b.description || 'instalment' %>, due <%= fmt.date(b.due_date) %>: <%= money(b.amount) %> <span class="tag <%= b.status === 'paid' ? '' : 'grey' %>"><%= b.status %></span></li><% }) %></ul><% } %>
-<% if (billed.time.length) { %><h3>Time on tickets</h3><ul class="assets"><% billed.time.forEach(function (b) { %><li><a href="/tickets/<%= b.ref %>#time"><%= b.ref %></a> <%= b.subject %>: <%= showTime(b.minutes) %> (<%= b.entries %> <%= b.entries === 1 ? 'entry' : 'entries' %>)</li><% }) %></ul><% } %>
+<% if (billed.time.length) { %><h3>Time on tickets</h3><ul class="assets"><% billed.time.forEach(function (b) { %><li><% if (can('ticket.view') && b.visible !== false) { %><a href="/tickets/<%= b.ref %>#time"><%= b.ref %></a><% } else { %><%= b.ref %><% } %> <%= b.subject %>: <%= showTime(b.minutes) %> (<%= b.entries %> <%= b.entries === 1 ? 'entry' : 'entries' %>)</li><% }) %></ul><% } %>
 <p class="muted">These are marked as billed, so they are not offered on another invoice. Cancelling this invoice releases them.</p>
 </section>
 <% } %>
