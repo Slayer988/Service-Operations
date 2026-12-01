@@ -59,6 +59,9 @@ test('settings saved by earlier versions still work', () => {
 });
 
 test('the service account password is stored encrypted and only the same server can read it', () => {
+  // the key derived from SESSION_SECRET (v1); on a server the installer also sets DATA_KEY (v2, tested in security_fixes.test.js)
+  const dataKey = process.env.DATA_KEY; delete process.env.DATA_KEY;
+  try {
   config.sessionSecret = 'a'.repeat(40);
   const e = secrets.encrypt('P@ss w0rd!');
   assert.ok(e.startsWith('v1:') && !e.includes('P@ss'));
@@ -69,6 +72,7 @@ test('the service account password is stored encrypted and only the same server 
   config.sessionSecret = 'b'.repeat(40);
   assert.equal(secrets.decrypt(e), null);                                  // another SESSION_SECRET cannot read it
   config.sessionSecret = 'a'.repeat(40);
+  } finally { if (dataKey !== undefined) process.env.DATA_KEY = dataKey; }
 });
 
 test('isDisabled reads the AD userAccountControl bit', () => {

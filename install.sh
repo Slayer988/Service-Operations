@@ -110,11 +110,6 @@ id "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell
 # The database role has the same name as the system user: unix socket + peer authentication, so there is no database password.
 runuser -u postgres -- psql -tAc "select 1 from pg_roles where rolname='$APP_USER'" | grep -q 1 || runuser -u postgres -- psql -c "create role $APP_USER login" >/dev/null
 runuser -u postgres -- psql -tAc "select 1 from pg_database where datname='itsm'" | grep -q 1 || runuser -u postgres -- createdb -O "$APP_USER" -E UTF8 itsm
-# Two database accounts (1.28.1): itsm_owner owns the tables and runs the migrations (it cannot sign in); the application's account
-# only reads and writes rows, and can only add to the audit log, so a compromised application cannot rewrite history or drop the guards.
-runuser -u postgres -- psql -tAc "select 1 from pg_roles where rolname='itsm_owner'" | grep -q 1 || runuser -u postgres -- psql -c "create role itsm_owner nologin" >/dev/null
-runuser -u postgres -- psql -d itsm -v ON_ERROR_STOP=1 -c "reassign owned by $APP_USER to itsm_owner" >/dev/null || die "Could not hand the tables to itsm_owner."
-runuser -u postgres -- psql -d itsm -v ON_ERROR_STOP=1 -c "revoke create on schema public from public" >/dev/null || true
 
 # ---------------------------------------------------------------- application code
 say "Installing the application into $APP_DIR/app"
@@ -174,9 +169,20 @@ if [ "$RUN_TESTS" -eq 1 ]; then
   rm -rf /tmp/itsm-test-storage
 fi
 say "Creating or updating database tables"
+# Two database accounts (1.28.1): itsm_owner owns the tables and runs the migrations (it cannot sign in); the application's account only
+# reads and writes rows, and can only add to the audit log, so a compromised application cannot rewrite history or drop the guards.
+# Done here, after the tests, and in one go with the grants (1.28.3): handing the tables over without the grants would lock the
+# running application out of its own data.
+runuser -u postgres -- psql -tAc "select 1 from pg_roles where rolname='itsm_owner'" | grep -q 1 || runuser -u postgres -- psql -c "create role itsm_owner nologin" >/dev/null
+runuser -u postgres -- psql -d itsm -v ON_ERROR_STOP=1 -c "reassign owned by $APP_USER to itsm_owner" >/dev/null || die "Could not hand the tables to itsm_owner."
+runuser -u postgres -- psql -d itsm -v ON_ERROR_STOP=1 -c "revoke create on schema public from public" >/dev/null || true
 # as the schema owner (through the postgres account); then the application's account gets data rights only
-runuser -u postgres -- env PGHOST=/var/run/postgresql PGUSER=postgres PGDATABASE=itsm MIGRATE_ROLE=itsm_owner MIGRATE_APP_ROLE="$APP_USER" \
-  node "$APP_DIR/app/scripts/migrate.js" || die "The database migration failed (see above)."
+if ! runuser -u postgres -- env PGHOST=/var/run/postgresql PGUSER=postgres PGDATABASE=itsm MIGRATE_ROLE=itsm_owner MIGRATE_APP_ROLE="$APP_USER" \
+  node "$APP_DIR/app/scripts/migrate.js"; then
+  # never leave the application without rights to its tables: give them back as they were, then stop
+  runuser -u postgres -- psql -d itsm -c "reassign owned by itsm_owner to $APP_USER" >/dev/null 2>&1 || true
+  die "The database migration failed (see above). The tables were handed back to $APP_USER, so the running version keeps working."
+fi
 
 
 # ---------------------------------------------------------------- TLS, nginx, SELinux, firewall

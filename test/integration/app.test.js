@@ -1293,7 +1293,7 @@ test('outgoing mail: saved on the E-mail page, the password stored encrypted, th
       const ok = await a.post('/mail/outgoing', { server: 'mail.example.com', security: 'starttls', user: 'ops@example.com', password: 'Sm7p-Secret-pw', from_address: 'ops@example.com', from_name: 'Service Desk' });
       assert.equal(ok.status, 302); assert.equal(ok.location, '/mail#outgoing');
       const stored = (await q(`select value from settings where key = 'smtp'`)).rows[0].value;
-      assert.ok(stored.password_enc.startsWith('v1:') && !JSON.stringify(stored).includes('Sm7p-Secret-pw'), 'the password is stored encrypted');
+      assert.ok(/^v[12]:/.test(stored.password_enc) && !JSON.stringify(stored).includes('Sm7p-Secret-pw'), 'the password is stored encrypted');
       const after = await a.get('/mail');
       assert.ok(after.text.includes('Sending through mail.example.com') && !after.text.includes('Sm7p-Secret-pw') && after.text.includes('Saved (leave empty to keep)'));
 
@@ -1423,7 +1423,7 @@ test('mailbox secrets: typed on the E-mail page, stored encrypted, never shown a
       const r = await a.post(`/mail/mailboxes/${mb.id}`, form({ secret_imap: 'Imap-Typed-Pw-1' }));
       assert.equal(r.status, 302);
       const row = (await q('select secret_enc from mailboxes where id = $1', [mb.id])).rows[0];
-      assert.ok(row.secret_enc.startsWith('v1:') && !row.secret_enc.includes('Imap-Typed'), 'stored encrypted');
+      assert.ok(/^v[12]:/.test(row.secret_enc) && !row.secret_enc.includes('Imap-Typed'), 'stored encrypted');
       const page = await a.get('/mail');
       assert.ok(!page.text.includes('Imap-Typed-Pw-1') && page.text.includes('Saved (leave empty to keep)'));
       await a.post(`/mail/mailboxes/${mb.id}`, form({ secret_imap: '' }));
@@ -2799,8 +2799,14 @@ test('1.28.1 audit M3: wrong passwords lock the account only where they come fro
   assert.equal((await from('198.51.100.21').login(ctx.agent.email)).status, 302);
 });
 
-test('1.28.1 audit M4: with the server set-up the application account can add to the audit log but never change or delete it', async () => {
+test('1.28.1 audit M4: with the server set-up the application account can add to the audit log but never change or delete it', async (t) => {
   const migrate = require('../../scripts/migrate');
+  assert.match(migrate.grants('itsm'), /revoke update, delete, truncate on audit_log/);
+  assert.throws(() => migrate.grants('itsm; drop table users'), /Not a valid role name/);
+  // trying it needs an account that may create a role: true in CI and development, not for the application's own account on a server
+  // (which is the point of M4); there the installer's set-up itself is what protects the log
+  const may = (await q('select rolsuper or rolcreaterole as ok from pg_roles where rolname = current_user')).rows[0];
+  if (!may || !may.ok) { t.skip('the database account running the tests may not create roles (as on a server after 1.28.1)'); return; }
   await q(`do $$ begin if not exists (select 1 from pg_roles where rolname = 'itsm_m4_test') then create role itsm_m4_test nologin; end if; end $$`);
   await q(migrate.grants('itsm_m4_test'));
   const c = await require('../../src/db').pool.connect();
