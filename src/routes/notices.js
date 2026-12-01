@@ -27,7 +27,7 @@ router.get('/notices', ...view, wrap(async (req, res) => {
 router.get('/notices/new', ...manage, wrap(async (req, res) => {
   const form = { kind: req.query.kind === 'maintenance' ? 'maintenance' : 'incident', severity: 'outage', customer_ids: [], email: '1' };
   if (req.query.ticket) {
-    const t = (await q('select id, ref, subject, customer_id from tickets where upper(ref) = upper($1)', [u.str(req.query.ticket, 20)])).rows[0];
+    const t = (await q(`select t.id, t.ref, t.subject, t.customer_id from tickets t where upper(t.ref) = upper($1) and ${perms.ticketVisibility(req.user, 't')}`, [u.str(req.query.ticket, 20)])).rows[0];   // audit H2
     if (t) Object.assign(form, { kind: 'incident', ticket_id: t.id, ticket_ref: t.ref, title: t.subject, customer_ids: t.customer_id ? [t.customer_id] : [],
       text: 'We are aware of the problem and our engineers are working on it. The next update will follow within 30 minutes.' });
   }

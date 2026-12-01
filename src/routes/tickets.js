@@ -169,7 +169,7 @@ router.post('/tickets/:ref/comment', requireStaff, upload.array('files', 5), csr
     await act(req, res, 'ticket.work', async (db, ticket) => {
       const t = await tickets.addComment(db, ticket, { author: req.user, body: req.body.body, internal: req.body.internal === 'on', source: 'agent', format: req.body.format === 'rich' ? 'rich' : 'text' });
       if (String(req.body.time_spent || '').trim()) await require('../services/time').log(db, t, req.user, { duration: req.body.time_spent, note: 'with a reply' }, u.localDay(require('../config').timezone));
-      const rejected = await saveUploads(db, req, t, req.user, st);
+      const rejected = await saveUploads(db, req, t, req.user, st, { internal: req.body.internal === 'on' });
       if (rejected.length) req.flash('error', 'Some files were not attached: ' + rejected.join('; '));
       req.flash('success', 'Comment added.');
     });
@@ -249,6 +249,7 @@ router.post('/tickets/:ref/verify', requireStaff, wrap(async (req, res) => {
 router.get('/attachments/:id', requireLogin, wrap(async (req, res) => {
   const id = u.id(req.params.id);
   const a = id ? (await q('select a.* from attachments a where a.id = $1 and a.ticket_id is not null', [id])).rows[0] : null;
+  if (a && a.internal && (!req.user || req.user.kind !== 'staff')) return res.status(404).render('error', { title: 'Not found', message: 'File not found.' });   // internal files are for staff (audit H1)
   const ticketRow = a ? (await q('select ref from tickets where id = $1', [a.ticket_id])).rows[0] : null;
   const ticket = ticketRow ? await tickets.getVisible({ query: q }, req.user, ticketRow.ref) : null;
   if (!a || !ticket) return res.status(404).render('error', { title: 'Not found', message: 'File not found.' });

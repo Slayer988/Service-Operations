@@ -319,7 +319,8 @@ router.post('/customers/:id/users', manage, wrap(async (req, res) => {
   if (!email || !name) throw new tickets.UserError('Enter a name and a valid email address.');
   if ((await q('select 1 from users where lower(email) = $1', [email])).rows.length) throw new tickets.UserError('That email address is already registered.');
   const temp = password.randomPassword();
-  const r = await q(`insert into users (email, name, kind, role, customer_id, password_hash, password_changed_at) values ($1,$2,'customer',$3,$4,$5,now()) returning id`,
+  // the first password is a one-time password: it must be changed at the first sign-in (audit L1)
+  const r = await q(`insert into users (email, name, kind, role, customer_id, password_hash, password_changed_at, must_change_password) values ($1,$2,'customer',$3,$4,$5,now(),true) returning id`,
     [email, name, role, id, await password.hash(temp)]);
   await audit({ query: q }, req.user, 'user_created', 'user', r.rows[0].id, `${email} as ${role}`, id, req.ip);
   req.flash('success', `User created. First password (shown once): ${temp}`);
@@ -344,7 +345,10 @@ router.post('/customers/:id/users/:uid/reset-password', manage, wrap(async (req,
   const target = (await q(`select * from users where id = $1 and customer_id = $2 and kind = 'customer' and auth_source = 'local'`, [uid, id])).rows[0];
   if (!target) throw new tickets.UserError('That user cannot have a password reset here.');
   const temp = password.randomPassword();
-  await q('update users set password_hash = $2, password_changed_at = now(), failed_logins = 0, locked_until = null where id = $1', [uid, await password.hash(temp)]);
+  // one-time: changed at the next sign-in; every open session of that person ends (audit L1)
+  await q('update users set password_hash = $2, password_changed_at = now(), must_change_password = true, failed_logins = 0, locked_until = null where id = $1', [uid, await password.hash(temp)]);
+  await q('delete from login_failures where user_id = $1', [uid]);
+  await require('../lib/session').endOtherSessions({ query: q }, uid, '');
   await audit({ query: q }, req.user, 'password_reset', 'user', uid, target.email, id, req.ip);
   req.flash('success', `Password for ${target.email} reset. New password (shown once): ${temp}`);
   res.redirect(`/customers/${id}`);

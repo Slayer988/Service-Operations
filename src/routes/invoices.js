@@ -78,7 +78,7 @@ async function newPage(req, res, form, error, picked = {}) {
   const fd = await formData(customerId);
   const customer = customerId ? (await q('select id, name, hourly_rate, billing_address, tin from customers where id = $1', [customerId])).rows[0] : null;
   res.status(error ? 400 : 200).render('staff/invoice_new', { title: 'New invoice', form, error, customer, upto, picked, money: Q.fmtMoney, showTime: T.show, INV,
-    avail: customer ? await INV.billable(db0, customer.id, upto) : null, ...fd });
+    avail: customer ? await INV.billable(db0, customer.id, upto, req.user) : null, ...fd });
 }
 
 router.get('/invoices/new', ...manage, wrap(async (req, res) => {
@@ -114,7 +114,7 @@ router.get('/invoices/:id(\\d+)', ...view, load(async (req, res, inv) => {
   const canManage = perms.can(req.user, 'invoice.manage');
   res.render('staff/invoice', {
     title: inv.ref, inv, lines, INV, canManage, editable: canManage && inv.status === 'draft', money: Q.fmtMoney, showTime: T.show, today: today(),
-    pays: await INV.payments(db0, inv.id), events: await INV.events(db0, inv.id), billed: await INV.billed(db0, inv.id),
+    pays: await INV.payments(db0, inv.id), events: await INV.events(db0, inv.id), billed: await INV.billed(db0, inv.id, req.user),
     blankRows: Math.max(2, 6 - lines.length), ...(await formData(inv.customer_id)),
   });
 }));

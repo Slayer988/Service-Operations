@@ -18,7 +18,7 @@ function back(req, res, fallback = '/') {
 }
 
 /** Store uploaded files for a ticket; report rejected ones to the user. */
-async function saveUploads(db, req, ticket, user, settingsValues) {
+async function saveUploads(db, req, ticket, user, settingsValues, { internal = false } = {}) {
   const blocked = settingsValues.attachment_blocked_ext || [];
   const maxBytes = Number(settingsValues.attachment_max_mb || 10) * 1048576;
   const rejected = [];
@@ -26,9 +26,10 @@ async function saveUploads(db, req, ticket, user, settingsValues) {
     const r = await storage.storeFile({ srcPath: f.path, filename: f.originalname, mime: f.mimetype, maxBytes, blockedExt: blocked });
     if (r.rejected) { rejected.push(`${storage.safeName(f.originalname)}: ${r.rejected}`); continue; }
     await db.query(
-      `insert into attachments (ticket_id, customer_id, filename, mime, size_bytes, sha256, storage_name, scan_status, uploaded_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [ticket.id, ticket.customer_id, r.filename, r.mime, r.size_bytes, r.sha256, r.storage_name, r.scan_status, user.id]);
+      `insert into attachments (ticket_id, customer_id, filename, mime, size_bytes, sha256, storage_name, scan_status, uploaded_by, internal)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      // a file sent with an internal note is internal (staff only); only staff can make one (1.28.1, audit H1)
+      [ticket.id, ticket.customer_id, r.filename, r.mime, r.size_bytes, r.sha256, r.storage_name, r.scan_status, user.id, !!internal && user.kind === 'staff']);
   }
   return rejected;
 }
@@ -42,7 +43,7 @@ async function ticketTimeline(db, user, ticket) {
   const events = (await db.query(
     `select e.* from ticket_events e where e.ticket_id = $1 ${staff ? '' : 'and not e.internal'} order by e.created_at, e.id`, [ticket.id])).rows;
   const attachments = (await db.query(
-    `select a.id, a.filename, a.size_bytes, a.scan_status, a.created_at from attachments a where a.ticket_id = $1 order by a.id`, [ticket.id])).rows;
+    `select a.id, a.filename, a.size_bytes, a.scan_status, a.created_at, a.internal from attachments a where a.ticket_id = $1 ${staff ? '' : 'and not a.internal'} order by a.id`, [ticket.id])).rows;
   const timeline = [
     ...comments.map((c) => ({ type: 'comment', at: c.created_at, c })),
     ...events.map((e) => ({ type: 'event', at: e.created_at, e })),

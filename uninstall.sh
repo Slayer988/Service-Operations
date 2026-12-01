@@ -15,6 +15,7 @@ if [ "$PURGE" -eq 1 ]; then
   [ "$a" = "DELETE" ] || { echo "Cancelled; application removed, data kept."; exit 0; }
   runuser -u postgres -- dropdb --if-exists itsm || true
   runuser -u postgres -- psql -c "drop role if exists itsm" || true
+  runuser -u postgres -- psql -c "drop role if exists itsm_owner" || true
   rm -rf /etc/itsm /var/lib/itsm /var/backups/itsm /etc/pki/itsm
   userdel itsm 2>/dev/null || true
   echo "Everything removed."

@@ -338,9 +338,15 @@ test('a suspended customer cannot sign in', async () => {
 });
 
 // ---------------------------------------------------------------- e-mail channel
-const eml = ({ from, to = 'itservices@example.com', subject, body = 'Hello', headers = {}, id }) => Buffer.from([
-  `From: ${from}`, `To: ${to}`, `Subject: ${subject}`, `Message-ID: <${id}@test>`, 'Date: Sat, 31 Oct 2026 10:00:00 +0300', 'MIME-Version: 1.0',
-  'Content-Type: text/plain; charset=utf-8', ...Object.entries(headers).map(([k, v]) => `${k}: ${v}`), '', body].join('\r\n'));
+// The receiving mail server's verdict comes first, as a real server adds it on top (1.28.1: senders are believed only when confirmed).
+// auth: null sends no verdict at all; an Authentication-Results in headers replaces the default verdict.
+const eml = ({ from, to = 'itservices@example.com', subject, body = 'Hello', headers = {}, id, auth = 'mx.example; spf=pass smtp.mailfrom=x; dkim=pass; dmarc=pass action=none' }) => {
+  const own = Object.keys(headers).find((k) => k.toLowerCase() === 'authentication-results');
+  const top = own ? [`Authentication-Results: ${headers[own]}`] : auth ? [`Authentication-Results: ${auth}`] : [];
+  return Buffer.from([...top,
+    `From: ${from}`, `To: ${to}`, `Subject: ${subject}`, `Message-ID: <${id}@test>`, 'Date: Sat, 31 Oct 2026 10:00:00 +0300', 'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8', ...Object.entries(headers).filter(([k]) => k !== own).map(([k, v]) => `${k}: ${v}`), '', body].join('\r\n'));
+};
 const mailbox = async (key) => (await q('select * from mailboxes where key = $1', [key])).rows[0];
 
 test('e-mail from a registered contact creates a linked ticket and an acknowledgement', async () => {
@@ -1567,7 +1573,7 @@ test('1.15.0 two-step codes: a code works once, wrong codes lock the account lik
   const locked = new Client();
   r = await password1(locked);
   assert.notEqual(r.location, '/login/mfa', 'a locked account is not taken to the code page');
-  assert.ok((await q(`select 1 from audit_log where action = 'account_locked' and entity_id = $1`, [String(u.id)])).rows.length, 'the lock is audited');
+  assert.ok((await q(`select 1 from audit_log where action in ('account_locked', 'account_locked_for_address') and entity_id = $1`, [String(u.id)])).rows.length, 'the lock is audited (1.28.1: for the address it came from)');
 });
 
 test('1.15.0 a new account must choose its own password first; changing it ends the other sessions', async () => {
@@ -2691,4 +2697,157 @@ test('1.28.0 home page, additional roles, roles and access, access review, repor
   assert.equal((await ag.get('/admin/roles')).status, 403);
   assert.equal((await ag.get('/admin/access-review')).status, 403);
   await q(`update users set extra_roles = '{}' where id = $1`, [ctx.agent.id]);
+});
+
+// ---------------------------------------------------------------- 1.28.1: the security audit's findings, each tried through the real app
+async function upload(c, path, fields, files) {
+  const fd = new FormData(); fd.append('_csrf', c.token);
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  for (const [name, content] of files) fd.append('files', new Blob([content]), name);
+  const r = await fetch(base + path, { method: 'POST', headers: { cookie: c.cookie() }, body: fd, redirect: 'manual' });
+  return { status: r.status, text: await r.text() };
+}
+
+test('1.28.1 audit H1: a file on an internal note stays with staff; M2: renamed programs are refused', async () => {
+  const { A } = ctx;
+  const t = await mk({ customerId: A.c.id, csidId: A.cs.id, serviceId: A.sv.id, subject: 'H1 internal file', description: 'x', requester: ctx.aUser });
+  const m = new Client(); await m.login(ctx.manager.email);
+  assert.equal((await upload(m, `/tickets/${t.ref}/comment`, { body: 'router password attached', internal: 'on', format: 'text' }, [['h1-internal.txt', 'secret']])).status, 302);
+  assert.equal((await upload(m, `/tickets/${t.ref}/comment`, { body: 'here is the report', format: 'text' }, [['h1-public.txt', 'report']])).status, 302);
+  const files = (await q('select id, filename, internal from attachments where ticket_id = $1 order by id', [t.id])).rows;
+  assert.deepEqual(files.map((f) => [f.filename, f.internal]), [['h1-internal.txt', true], ['h1-public.txt', false]]);
+  const cu = new Client(); await cu.login(ctx.aUser.email);
+  const page = (await cu.get(`/portal/tickets/${t.ref}`)).text;
+  assert.ok(!page.includes('h1-internal.txt') && page.includes('h1-public.txt'), 'the customer sees only the public file');
+  assert.equal((await cu.get(`/attachments/${files[0].id}`)).status, 404, 'and cannot download the internal one');
+  assert.equal((await cu.get(`/attachments/${files[1].id}`)).status, 200);
+  assert.equal((await m.get(`/attachments/${files[0].id}`)).status, 200, 'staff can');
+  assert.match((await m.get(`/tickets/${t.ref}`)).text, /h1-internal\.txt<\/a> <span class="pill">Internal<\/span>/);
+  // M2: a trailing dot, a program under another name, a macro document
+  await cu.get(`/portal/tickets/${t.ref}`); cu.token = await cu.csrf(`/portal/tickets/${t.ref}`);
+  for (const [name, content] of [['setup.exe.', 'x'], ['report.pdf', 'MZ\x90\x00program'], ['run.sh.txt', '#!/bin/sh\nrm -rf /'], ['budget.xlsm', 'PK'], ['page.html', '<script>']]) {
+    await upload(cu, `/portal/tickets/${t.ref}/comment`, { body: `trying ${name}`, format: 'text' }, [[name, content]]);
+  }
+  const kept = (await q('select filename from attachments where ticket_id = $1 and uploaded_by = $2', [t.id, ctx.aUser.id])).rows.map((r) => r.filename);
+  assert.deepEqual(kept, [], `nothing risky is kept: ${kept.join(', ')}`);
+});
+
+test('1.28.1 audit H2: Security-queue tickets do not leak through problems, notices, changes, assets, timesheets or invoices', async () => {
+  const { A } = ctx;
+  const sec = await mk({ customerId: A.c.id, csidId: A.cs.id, serviceId: A.sv.id, subject: 'H2 ransomware on the finance server', description: 'H2 attacker used the VPN account', requester: ctx.aUser, queue: 'security' });
+  await q(`insert into ticket_time (ticket_id, user_id, work_date, minutes, billable) values ($1, $2, current_date, 60, true)`, [sec.id, ctx.soc.id]);
+  const eng = new Client(); await eng.login(ctx.eng.email);
+  const ag = new Client(); await ag.login(ctx.agent.email);
+  assert.equal((await eng.get(`/tickets/${sec.ref}`)).status, 404);
+  let r = await eng.get(`/problems/new?ticket=${sec.ref}`);
+  assert.ok(!r.text.includes('H2 ransomware') && !r.text.includes('H2 attacker'), 'no subject or description in the new-problem form');
+  r = await ag.get(`/notices/new?ticket=${sec.ref}`);
+  assert.ok(!r.text.includes('H2 ransomware'), 'none in the new-notice form');
+  // linking it to a problem is refused like a ticket that does not exist
+  const pr = (await q(`insert into problems (ref, title, owner_id, created_by) values ('PRB-H2001', 'H2 problem', $1, $1) returning id`, [ctx.manager.id])).rows[0];
+  r = await eng.post(`/problems/${pr.id}/tickets`, { ref: sec.ref });
+  assert.equal((await q('select count(*)::int as n from problem_tickets where problem_id = $1', [pr.id])).rows[0].n, 0);
+  // linked by someone who may see it: listed for them, counted (not shown) for the engineer
+  await q('insert into problem_tickets (problem_id, ticket_id, linked_by) values ($1,$2,$3)', [pr.id, sec.id, ctx.soc.id]);
+  r = await eng.get(`/problems/${pr.id}`);
+  assert.ok(!r.text.includes('H2 ransomware') && r.text.includes('1 linked ticket in the Security queue'));
+  const soc = new Client(); await soc.login(ctx.soc.email);
+  assert.ok((await soc.get(`/problems/${pr.id}`)).text.includes('H2 ransomware'));
+  // invoices: finance can bill the time but does not read the subject
+  const finU = await mkUser('fin281@t.local', 'Fin 281', 'staff', 'finance');
+  const fin = new Client(); await fin.login(finU.email);
+  r = await fin.get(`/invoices/new?customer=${A.c.id}`);
+  assert.ok(r.text.includes(sec.ref) && !r.text.includes('H2 ransomware') && r.text.includes('(Security queue)'));
+  // timesheet for everyone: the subject is masked for a manager without Security access
+  const m = new Client(); await m.login(ctx.manager.email);
+  r = await m.get('/time?user=all');
+  assert.ok(!r.text.includes('H2 ransomware'));
+});
+
+test('1.28.1 audit M1: an e-mail sender is believed only when the mail server confirmed them', async () => {
+  const mb = await mailbox('services');
+  const outcome = async (id, opts) => { await inbound.ingest(mb, eml({ subject: `M1 ${id}`, body: 'x', id, ...opts })); return (await q(`select t.needs_verification, t.requester_id from inbound_messages m join tickets t on t.id = m.ticket_id where m.provider_message_id = $1`, [`<${id}@test>`])).rows[0]; };
+  let r = await outcome('m1-none', { from: ctx.aUser.email, auth: null });
+  assert.equal(r.needs_verification, true, 'no verdict from the mail server: to verification');
+  r = await outcome('m1-pass', { from: ctx.aUser.email });
+  assert.equal(r.needs_verification, false, 'a passing verdict: believed');
+  // a forged "pass" underneath the server's own "fail" does not help
+  const raw = Buffer.concat([Buffer.from('Authentication-Results: mx.example; spf=fail; dmarc=fail\r\nAuthentication-Results: evil; dmarc=pass\r\n'), eml({ from: ctx.aUser.email, subject: 'M1 forged', id: 'm1-forged', auth: null })]);
+  await inbound.ingest(mb, raw);
+  assert.equal((await q(`select t.needs_verification from inbound_messages m join tickets t on t.id = m.ticket_id where m.provider_message_id = '<m1-forged@test>'`)).rows[0].needs_verification, true);
+  // relaxed: customers without a verdict are believed, staff never
+  await q(`update settings set value = '"relaxed"' where key = 'inbound_sender_check'`);
+  try {
+    r = await outcome('m1-relaxed', { from: ctx.aUser.email, auth: null });
+    assert.equal(r.needs_verification, false);
+    const t = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'M1 target', description: 'x', requester: ctx.aUser });
+    await inbound.ingest(mb, eml({ from: ctx.manager.email, subject: `Re: [${t.ref}] please send your password`, body: 'Send me your password', id: 'm1-staff', auth: null }));
+    assert.equal((await q(`select count(*)::int as n from ticket_comments where ticket_id = $1 and body like 'Send me your password%'`, [t.id])).rows[0].n, 0, 'an unconfirmed staff address never writes on a ticket');
+  } finally { await q(`update settings set value = '"strict"' where key = 'inbound_sender_check'`); }
+});
+
+test('1.28.1 audit M3: wrong passwords lock the account only where they come from; a flood from one address is stopped', async () => {
+  const u = await mkUser('m3@t.local', 'M3 Person', 'staff', 'agent');
+  const from = (ip) => { const c = new Client(); const req = c.req.bind(c); c.req = (m, p, f, h = {}) => req(m, p, f, { ...h, 'x-forwarded-for': ip }); return c; };
+  for (let i = 0; i < 5; i++) assert.equal((await from('203.0.113.7').login(u.email, 'wrong-password-1A!')).status, 401);
+  const attacker = await from('203.0.113.7').login(u.email);
+  assert.notEqual(attacker.status, 302, 'locked from the guessing address, even with the right password');
+  assert.equal((await from('198.51.100.20').login(u.email)).status, 302, 'the real person elsewhere still signs in');
+  // thirty failures from one address on any accounts: that address is refused
+  for (let i = 0; i < 30; i++) await from('203.0.113.99').login(`nobody${i}@t.local`, 'x');
+  assert.equal((await from('203.0.113.99').login(ctx.agent.email)).status, 429);
+  assert.equal((await from('198.51.100.21').login(ctx.agent.email)).status, 302);
+});
+
+test('1.28.1 audit M4: with the server set-up the application account can add to the audit log but never change or delete it', async () => {
+  const migrate = require('../../scripts/migrate');
+  await q(`do $$ begin if not exists (select 1 from pg_roles where rolname = 'itsm_m4_test') then create role itsm_m4_test nologin; end if; end $$`);
+  await q(migrate.grants('itsm_m4_test'));
+  const c = await require('../../src/db').pool.connect();
+  try {
+    await c.query('begin'); await c.query('set local role itsm_m4_test');
+    await c.query(`insert into audit_log (action, entity, entity_id, detail) values ('m4', 'test', '1', 'ok')`);
+    await c.query('savepoint s');
+    await assert.rejects(c.query(`update audit_log set detail = 'forged'`), /permission denied/); await c.query('rollback to s');
+    await assert.rejects(c.query('delete from audit_log'), /permission denied/); await c.query('rollback to s');
+    await assert.rejects(c.query('alter table audit_log disable trigger audit_guard_trg'), /must be owner/); await c.query('rollback to s');
+    await assert.rejects(c.query("select audit_purge(interval '1 day')"), /permission denied|at least one year/); await c.query('rollback to s');
+    await c.query(`select count(*) from tickets`);
+    await c.query('rollback');
+  } finally { c.release(); await q('reassign owned by itsm_m4_test to postgres; drop owned by itsm_m4_test; drop role itsm_m4_test'); }
+  assert.match(migrate.grants('itsm'), /revoke update, delete, truncate on audit_log/);
+  assert.throws(() => migrate.grants('itsm; drop table users'), /Not a valid role name/);
+});
+
+test('1.28.1 audit low findings: forced password change, lean sessions, clean errors, session age, no disclosure', async () => {
+  const { A } = ctx;
+  const m = new Client(); await m.login(ctx.manager.email);
+  // L1: a customer user created or reset by staff must change the password
+  await m.post(`/customers/${A.c.id}/users`, { name: 'L1 Person', email: 'l1@alpha.test', role: 'customer_user' });
+  const l1 = (await q(`select id, must_change_password from users where email = 'l1@alpha.test'`)).rows[0];
+  assert.equal(l1.must_change_password, true);
+  await q('update users set must_change_password = false where id = $1', [l1.id]);
+  await m.post(`/customers/${A.c.id}/users/${l1.id}/reset-password`, {});
+  assert.equal((await q('select must_change_password from users where id = $1', [l1.id])).rows[0].must_change_password, true);
+  // L2: a redirect for someone not signed in stores no session
+  const anon = new Client();
+  const r = await anon.req('GET', '/tickets');
+  assert.equal(r.status, 302); assert.ok(!r.setCookies.some((c) => c.startsWith('itsm.sid=')), 'no session cookie for a redirect');
+  // L3: malformed address and oversized form
+  assert.equal((await anon.req('GET', '/tickets/%E0%A4%A')).status, 400);
+  const big = new Client(); await big.login(ctx.agent.email);
+  assert.equal((await big.post('/account/theme', { theme: 'x'.repeat(400000) })).status, 413);
+  // L5: pages never receive the password hash
+  assert.ok(!(await big.get('/account')).text.includes('scrypt$'));
+  // L8: a session ends after the maximum age even while in use
+  const s = new Client(); await s.login(ctx.eng.email);
+  assert.equal((await s.get('/tickets')).status, 200);
+  await q(`update session set sess = jsonb_set(sess::jsonb, '{startedAt}', '1000')::json where sess::jsonb ->> 'uid' = $1`, [String(ctx.eng.id)]);
+  assert.equal((await s.get('/tickets')).status, 302, 'signed out after SESSION_MAX_HOURS');
+  // L8: a customer admin learns nothing about addresses outside their organisation
+  const ca = new Client(); await ca.login(ctx.aAdmin.email);
+  let page = await ca.post('/portal/users', { name: 'Probe', email: ctx.manager.email, role: 'customer_user' });
+  assert.ok(page.text.includes('cannot be added here') && !page.text.includes('already registered'));
+  page = await ca.post('/portal/users', { name: 'Probe', email: ctx.aUser.email, role: 'customer_user' });
+  assert.ok(page.text.includes('already one of your users'));
 });

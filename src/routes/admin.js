@@ -4,6 +4,7 @@ const express = require('express');
 const { q, tx } = require('../db');
 const perms = require('../lib/perms');
 const settings = require('../lib/settings');
+const config = require('../config');
 const password = require('../lib/password');
 const audit = require('../lib/audit');
 const u = require('../lib/util');
@@ -28,7 +29,18 @@ const adminTiles = require('../lib/admin_tiles').tiles;
 router.get('/admin', requireStaff, wrap(async (req, res) => {
   const tiles = adminTiles(req.user);
   if (!tiles.length) throw new tickets.UserError('You do not have access to any administration functions.', 403);
-  res.render('admin/index', { title: 'Administration', tiles });
+  // what an administrator should know about the set-up (from the 1.28.0 security audit)
+  const checks = [];
+  if (perms.can(req.user, 'settings.manage') || perms.can(req.user, 'user.manage')) {
+    if (!config.avCommand) checks.push(['Virus scanning is off', 'Uploaded and e-mailed files are not scanned. Re-run the installer with --with-clamav, or install ClamAV and set AV_COMMAND in /etc/itsm/itsm.env (README, Security set-up).']);
+    if (!config.secureCookies) checks.push(['The site is not on HTTPS', `BASE_URL is ${config.baseUrl}. Passwords and sessions cross the network unprotected. Run the installer with a certificate.`]);
+    if ((await settings.get({ query: q }, 'inbound_sender_check', 'strict')) === 'relaxed') checks.push(['E-mail senders are trusted without confirmation', 'Settings, Security: customers are believed when the mail server reports nothing. Use the strict setting if your mail server adds SPF/DKIM/DMARC results.']);
+    const lr = (await q('select max(reviewed_at) as at from access_reviews')).rows[0].at;
+    if (!lr || Date.now() - new Date(lr).getTime() > 90 * 864e5) checks.push(['Access review due', lr ? 'The last access review is more than 90 days old.' : 'No access review has been recorded yet.', '/admin/access-review']);
+    const noMfa = (await q(`select count(*)::int as n from users where kind = 'staff' and active and not totp_enabled and (role = 'platform_admin')`)).rows[0].n;
+    if (noMfa) checks.push(['Administrators without two-step verification', `${noMfa} administrator account${noMfa === 1 ? '' : 's'} can sign in with a password alone.`, '/admin/access-review?flagged=1']);
+  }
+  res.render('admin/index', { title: 'Administration', tiles, checks });
 }));
 
 // ---------------------------------------------------------------- users
@@ -78,6 +90,7 @@ router.post('/admin/users/:id(\\d+)/reset-password', requireStaff, requirePerm('
   const id = u.id(req.params.id);
   const temp = password.randomPassword();
   const r = await q(`update users set password_hash = $2, password_changed_at = now(), must_change_password = true, failed_logins = 0, locked_until = null where id = $1 and auth_source = 'local' returning email, customer_id`, [id, await password.hash(temp)]);
+  await q('delete from login_failures where user_id = $1', [id]);
   if (!r.rows[0]) throw new tickets.UserError('User not found, or the password is managed in Active Directory.', 404);
   await q(`delete from session where sess::jsonb ->> 'uid' = $1`, [String(id)]);
   await audit({ query: q }, req.user, 'password_reset', 'user', id, r.rows[0].email, r.rows[0].customer_id, req.ip);
@@ -88,6 +101,7 @@ router.post('/admin/users/:id(\\d+)/reset-password', requireStaff, requirePerm('
 router.post('/admin/users/:id(\\d+)/reset-mfa', requireStaff, requirePerm('user.manage'), wrap(async (req, res) => {
   const id = u.id(req.params.id);
   const r = await q(`update users set totp_secret = null, totp_enabled = false, totp_last_step = null, failed_logins = 0, locked_until = null where id = $1 and totp_enabled returning email, customer_id`, [id]);
+  await q('delete from login_failures where user_id = $1', [id]);
   if (!r.rows[0]) throw new tickets.UserError('That person does not have two-step verification switched on.', 404);
   await q(`delete from session where sess::jsonb ->> 'uid' = $1`, [String(id)]);
   await audit({ query: q }, req.user, 'mfa_reset', 'user', id, r.rows[0].email, r.rows[0].customer_id, req.ip);
@@ -96,7 +110,7 @@ router.post('/admin/users/:id(\\d+)/reset-mfa', requireStaff, requirePerm('user.
 }));
 
 // ---------------------------------------------------------------- settings
-const SETTING_KEYS = ['priority_matrix', 'categories', 'resolution_codes', 'sla_pause_statuses', 'reopen_window_days', 'auto_close_days', 'mfa_required_roles', 'attachment_blocked_ext', 'attachment_max_mb', 'sla_warn_percent', 'email_ack_per_sender_per_hour', 'default_sla_policy', 'default_currency', 'retention_notification_days', 'retention_audit_years', 'retention_ticket_years', 'quote_company', 'quote_tax_rate', 'quote_tax_label', 'quote_validity_days', 'quote_terms', 'guest_requests_enabled', 'login_notice', 'lpo_terms', 'lpo_delivery_address', 'invoice_terms', 'invoice_due_days', 'invoice_bank_details', 'invoice_hourly_rate', 'access_dormant_days', 'tender_reminder_days', 'contract_types', 'contract_reminder_days', 'contract_expiring_days', 'tender_types', 'tender_require_reviews', 'tender_status_labels', 'pipeline_probabilities', 'pipeline_stage_labels', 'opportunity_categories', 'currencies', 'departments', 'branding_logo_recolor'];
+const SETTING_KEYS = ['priority_matrix', 'categories', 'resolution_codes', 'sla_pause_statuses', 'reopen_window_days', 'auto_close_days', 'mfa_required_roles', 'attachment_blocked_ext', 'attachment_max_mb', 'sla_warn_percent', 'email_ack_per_sender_per_hour', 'default_sla_policy', 'default_currency', 'retention_notification_days', 'retention_audit_years', 'retention_ticket_years', 'quote_company', 'quote_tax_rate', 'quote_tax_label', 'quote_validity_days', 'quote_terms', 'guest_requests_enabled', 'login_notice', 'lpo_terms', 'lpo_delivery_address', 'invoice_terms', 'invoice_due_days', 'invoice_bank_details', 'invoice_hourly_rate', 'access_dormant_days', 'inbound_sender_check', 'tender_reminder_days', 'contract_types', 'contract_reminder_days', 'contract_expiring_days', 'tender_types', 'tender_require_reviews', 'tender_status_labels', 'pipeline_probabilities', 'pipeline_stage_labels', 'opportunity_categories', 'currencies', 'departments', 'branding_logo_recolor'];
 
 router.get('/admin/settings', requireStaff, requirePerm('settings.manage'), wrap(async (req, res) => {
   const s = await settings.getAll({ query: q }, SETTING_KEYS);
@@ -161,6 +175,7 @@ router.post('/admin/settings', requireStaff, requirePerm('settings.manage'), wra
       await set('quote_terms', u.str(b.quote_terms, 4000));
       if (b.lpo_terms !== undefined) await set('lpo_terms', u.str(b.lpo_terms, 4000));
       if (b.lpo_delivery_address !== undefined) await set('lpo_delivery_address', u.str(b.lpo_delivery_address, 500));
+      if (b.inbound_sender_check !== undefined) await set('inbound_sender_check', u.oneOf(b.inbound_sender_check, ['strict', 'relaxed'], 'strict'));
       if (b.access_dormant_days !== undefined) await set('access_dormant_days', u.intIn(b.access_dormant_days, 14, 730) ?? 90);
       if (b.invoice_terms !== undefined) await set('invoice_terms', u.str(b.invoice_terms, 4000));
       if (b.invoice_bank_details !== undefined) await set('invoice_bank_details', u.str(b.invoice_bank_details, 1000));

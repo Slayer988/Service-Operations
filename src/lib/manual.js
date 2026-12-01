@@ -39,7 +39,7 @@ function sections(user) {
           ...(staff ? ['Staff whose account was imported from Active Directory sign in with their normal Windows password (the user name or the e-mail address both work).'] : []),
           'If two-step verification is on for you, type the 6-digit code from your authenticator app and press **Continue**.',
         ] },
-        { tip: `After ${config.lockoutAttempts} wrong passwords in a row an account is locked for ${config.lockoutMinutes} minutes. You are signed out after ${config.sessionIdleMinutes} minutes without activity: a warning appears a minute before, and pressing a key, clicking or scrolling keeps you signed in.` },
+        { tip: `After ${config.lockoutAttempts} wrong passwords or codes an account is locked for ${config.lockoutMinutes} minutes from the place they came from: someone guessing elsewhere does not lock you out. You are signed out after ${config.sessionIdleMinutes} minutes without activity (a warning appears a minute before; pressing a key, clicking or scrolling keeps you signed in), and in any case after ${config.sessionMaxHours} hours.` },
         { h: 'Finding your way around' },
         { list: [
           ...(staff ? ['**The menu on the left** lists only what your role may use, under the **Operations Overview** (your home page), in groups: Service Desk (with the Service Desk Dashboard and Reports), Service Management, Customers & Sales, Projects & Procurement. Press a group\'s heading to fold it away or open it again; the menu remembers this on that computer. A folded group shows the total of its counters next to the heading, and the group of the page you are on is always open.',
@@ -166,7 +166,7 @@ function sections(user) {
         { h: 'Working a ticket' },
         { steps: [
           'Open the ticket. A coloured **SLA bar** under the title says at once whether the SLA is on track (green), at risk (amber: due within the hour or less than a quarter of the time left), breached or missed (red) or paused (blue). The **SLA card** at the top of the right-hand column shows each target with the time left or how late it is, counting down while the page is open.',
-          'Write a reply to the customer, or tick **Internal note** for a note only staff can see. The box formats text like a word processor: **bold**, italic, underline, strike-through, headings, bulleted and numbered lists, quotes, code and links (toolbar or Ctrl+B / Ctrl+I / Ctrl+U). Text pasted from Word or a web page keeps its bold, italics, lists and links. The customer receives the reply as plain text by e-mail. Attach files if needed.',
+          'Write a reply to the customer, or tick **Internal note** for a note only staff can see. The box formats text like a word processor: **bold**, italic, underline, strike-through, headings, bulleted and numbered lists, quotes, code and links (toolbar or Ctrl+B / Ctrl+I / Ctrl+U). Text pasted from Word or a web page keeps its bold, italics, lists and links. The customer receives the reply as plain text by e-mail. Attach files if needed: files added with an internal note are internal too (marked **Internal**, never shown to the customer).',
           'Change the **status** as the work moves: In progress, Waiting for customer, Waiting for vendor, Service restored, then Resolved. Resolving asks for a resolution code and note.',
           'Use **Assign** to give the ticket to a colleague, and **Priority** (impact and urgency) if the first assessment was wrong. Every change is written to the ticket history.',
         ] },
@@ -195,7 +195,7 @@ function sections(user) {
     {
       id: 'verification', title: 'Verification: e-mails from unknown senders', who: 'staff', perm: 'ticket.verify',
       blocks: [
-        { p: 'An e-mail from an address that is not a registered customer still becomes a ticket, but it waits on the **Verification** page and its SLA clocks do not run.' },
+        { p: 'An e-mail from an address that is not a registered customer still becomes a ticket, but it waits on the **Verification** page and its SLA clocks do not run. So does an e-mail from a registered address that our mail server could not confirm (no SPF, DKIM or DMARC pass), because the sender may be forged: e-mail from staff addresses is always checked this way (Settings, Security, Trust e-mail senders).' },
         { steps: [
           'Open **Verification** and open a waiting ticket.',
           'Check who the sender is. If they belong to a customer, choose the customer, the CSID, the service, the site and the requester and press **Verify**.',
@@ -594,6 +594,7 @@ function sections(user) {
           '**Additional roles** (under the role): tick any other roles the person also does, for example a service manager who also raises purchase orders, then Save. They may do what any of their roles allows. Platform administrator is always a main role. Every change is in the audit log.',
           '**Active**: untick to block someone. **Available**: untick when a person is away so tickets skip them.',
           '**Reset password** gives a one-time password for a local account. The person must replace it at their first sign-in. For an Active Directory account the password is changed in Windows.',
+          '**Security checks** at the top of Administration warn about weak settings: virus scanning off, the site not on HTTPS, e-mail senders trusted without confirmation, administrators without two-step verification, an access review that is due.',
           '**Reset** next to Two-step shows where someone has two-step verification on. Use it when a phone is lost: it switches it off, ends their sessions and is written to the audit log. Roles that must use two-step set it up again at the next sign-in.',
         ] },
         { h: 'Roles and access' },

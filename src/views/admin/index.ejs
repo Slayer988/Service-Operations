@@ -1,6 +1,8 @@
 <%- include('../partials/header') %>
 <h1>Administration</h1>
 <p class="muted">Setup and oversight. These pages are kept out of the main menu.</p>
+<% if (typeof checks !== 'undefined' && checks.length) { %><section class="card secchecks"><h2>Security checks</h2><ul>
+<% checks.forEach(function (c) { %><li><b><%= c[0] %>.</b> <%= c[1] %><% if (c[2]) { %> <a href="<%= c[2] %>">Open</a><% } %></li><% }) %></ul></section><% } %>
 <div class="svc admin-tiles">
 <% tiles.forEach(function (t) { %>
   <a class="tile" href="<%= t.href %>"><svg class="ic"><use href="#i-<%= t.icon %>"/></svg><b><%= t.label %></b><span><%= t.text %></span></a>

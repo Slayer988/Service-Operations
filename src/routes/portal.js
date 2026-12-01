@@ -168,8 +168,13 @@ router.post('/users', requireCustomer, requireCustomerAdmin, wrap(async (req, re
   const email = u.email(req.body.email); const name = u.str(req.body.name, 120);
   const role = u.oneOf(req.body.role, ['customer_user', 'customer_admin'], 'customer_user');
   if (!email || !name) throw new tickets.UserError('Enter a name and a valid email address.');
-  const exists = await q('select 1 from users where lower(email) = $1', [email]);
-  if (exists.rows.length) throw new tickets.UserError('That email address is already registered.');
+  // say only what concerns this customer: whether an address is used elsewhere (another customer, our staff) is not disclosed (audit L8)
+  const exists = (await q('select customer_id from users where lower(email) = $1', [email])).rows[0];
+  if (exists) {
+    if (Number(exists.customer_id) === Number(req.user.customer_id)) throw new tickets.UserError('That person is already one of your users.');
+    await audit({ query: q }, req.user, 'user_create_refused', 'user', email, 'address already in use elsewhere', req.user.customer_id, req.ip);
+    throw new tickets.UserError('That address cannot be added here. Ask your service provider to add it for you.');
+  }
   const temp = password.randomPassword();
   const r = await q(`insert into users (email, name, kind, role, customer_id, password_hash, password_changed_at, must_change_password) values ($1,$2,'customer',$3,$4,$5, now(), true) returning id`,
     [email, name, role, req.user.customer_id, await password.hash(temp)]);

@@ -28,7 +28,9 @@ async function completeLogin(req, res, user, ip) {
   await regenerate(req);
   res.clearCookie(sessionLib.SHOWN);                                                            // the next time-out may say so again
   req.session.uid = user.id;
+  req.session.startedAt = Date.now();                                                         // for the maximum session age (audit L8)
   await q('update users set last_login_at = now(), failed_logins = 0, locked_until = null where id = $1', [user.id]);
+  await q('delete from login_failures where user_id = $1 and ip = $2', [user.id, String(ip)]);                    // a good sign-in clears this address
   await audit({ query: q }, user, 'login', 'user', user.id, 'signed in', user.customer_id, ip);
 }
 
@@ -66,14 +68,31 @@ router.get('/session/expired', (req, res) => {
   return req.session.destroy(finish);
 });
 
-/** Counts a failed attempt (wrong password or wrong two-step code: both lead to the same lock). Returns true when the account was just locked. */
+// Sign-in throttling (1.28.1, audit M3). A wrong password or code counts against the account from that address only, so guessing from one
+// place locks the account for that place and the real person elsewhere can still sign in. One address with many failures (any accounts)
+// is refused for a while; only a flood of failures on one account from many places locks it for everyone.
+const IP_LIMIT = 30;            // failures from one address, any accounts, within the lockout time
+const GLOBAL_LIMIT = 50;        // failures on one account from all addresses within an hour: the account is locked for everyone
+const ipBlocked = async (ip) => (await q(`select count(*)::int as n from login_failures where ip = $1 and at > now() - ($2 || ' minutes')::interval`, [String(ip), String(config.lockoutMinutes)])).rows[0].n >= IP_LIMIT;
+/** Is this account locked for this address (or for everyone)? */
+async function accountBlocked(req, row) {
+  if (row.locked_until && new Date(row.locked_until) > new Date()) return true;
+  const n = (await q(`select count(*)::int as n from login_failures where user_id = $1 and ip = $2 and at > now() - ($3 || ' minutes')::interval`, [row.id, String(req.ip), String(config.lockoutMinutes)])).rows[0].n;
+  return n >= config.lockoutAttempts;
+}
+/** Counts a failed attempt (wrong password or wrong two-step code: both lead to the same lock). Returns true when the account was just locked for this address. */
 async function recordFailure(req, row, why, action = 'login_failed') {
-  const attempts = row.failed_logins + 1;
-  const lock = attempts >= config.lockoutAttempts;
-  await q(`update users set failed_logins = $2, locked_until = case when $3 then now() + ($4 || ' minutes')::interval else locked_until end where id = $1`,
-    [row.id, lock ? 0 : attempts, lock, String(config.lockoutMinutes)]);
-  await audit({ query: q }, row, lock ? 'account_locked' : action, 'user', row.id, why, row.customer_id, req.ip);
-  return lock;
+  await q('insert into login_failures (ip, user_id) values ($1,$2)', [String(req.ip), row ? row.id : null]);
+  if (!row) return false;
+  const here = (await q(`select count(*)::int as n from login_failures where user_id = $1 and ip = $2 and at > now() - ($3 || ' minutes')::interval`, [row.id, String(req.ip), String(config.lockoutMinutes)])).rows[0].n;
+  const everywhere = (await q(`select count(*)::int as n from login_failures where user_id = $1 and at > now() - interval '1 hour'`, [row.id])).rows[0].n;
+  const lock = here >= config.lockoutAttempts;
+  const lockAll = everywhere >= GLOBAL_LIMIT;
+  await q(`update users set failed_logins = failed_logins + 1, locked_until = case when $2 then now() + ($3 || ' minutes')::interval else locked_until end where id = $1`,
+    [row.id, lockAll, String(config.lockoutMinutes)]);
+  await audit({ query: q }, row, lockAll ? 'account_locked' : lock ? 'account_locked_for_address' : action, 'user', row.id,
+    `${why}${lockAll ? ` (${everywhere} failures in an hour from several places: locked for everyone)` : lock ? ' (locked for this address)' : ''}`, row.customer_id, req.ip);
+  return lock || lockAll;
 }
 
 /** Accepts a two-step code only once: the 30-second step it belongs to must be newer than the last one used. */
@@ -96,7 +115,7 @@ const LOCKED = 'This account is temporarily locked after too many failed attempt
 
 /** Active Directory sign-in (staff who were imported). The directory decides the password; the role is the one set on the Users page. */
 async function directoryLogin(req, res, { cfg, ident, pw, next, row, fail }) {
-  if (row && row.locked_until && new Date(row.locked_until) > new Date()) {
+  if (row && await accountBlocked(req, row)) {
     await audit({ query: q }, row, 'login_blocked', 'user', row.id, 'account locked', row.customer_id, req.ip);
     return fail(LOCKED);
   }
@@ -108,7 +127,7 @@ async function directoryLogin(req, res, { cfg, ident, pw, next, row, fail }) {
   }
   if (!result.ok) {
     if (row) await recordFailure(req, row, `directory: ${result.reason}`);
-    else await audit({ query: q }, null, 'login_failed', 'user', ident, `directory: ${result.reason}`, null, req.ip);
+    else { await recordFailure(req, null, ''); await audit({ query: q }, null, 'login_failed', 'user', ident, `directory: ${result.reason}`, null, req.ip); }
     return fail(result.reason === 'no_email' ? 'Your directory account has no e-mail address, so it cannot be used here.' : undefined);
   }
   const out = await directory.signIn({ query: q }, result);
@@ -126,6 +145,10 @@ router.post('/login', wrap(async (req, res) => {
   const fail = (msg = 'The user name or password is not correct.') => res.status(401).render('auth/login', { title: 'Sign in', next, error: msg });
   // with a sign-in notice, the box must be ticked (checked here too, not only in the browser); nothing else is looked at before that
   if (res.locals.loginNotice && req.body.agree !== 'on') return res.status(400).render('auth/login', { title: 'Sign in', next, error: 'Tick the box to accept the notice before signing in.' });
+  if (await ipBlocked(req.ip)) {
+    await audit({ query: q }, null, 'login_blocked', 'address', String(req.ip), 'too many failed sign-ins from this address', null, req.ip);
+    return res.status(429).render('auth/login', { title: 'Sign in', next, error: `Too many failed sign-ins from your network. Wait ${config.lockoutMinutes} minutes and try again.` });
+  }
 
   const row = ident ? (await q(
     `select u.*, c.status as customer_status from users u left join customers c on c.id = u.customer_id where lower(u.email) = $1`, [ident])).rows[0] : null;
@@ -135,8 +158,8 @@ router.post('/login', wrap(async (req, res) => {
     const cfg = await directory.loadConfig({ query: q });
     if (cfg.enabled && ident) return directoryLogin(req, res, { cfg, ident, pw, next, row, fail });
   }
-  if (!row || row.auth_source === 'ldap') { await password.dummyVerify(pw); await audit({ query: q }, null, 'login_failed', 'user', ident, 'unknown account', null, req.ip); return fail(); }
-  if (row.locked_until && new Date(row.locked_until) > new Date()) {
+  if (!row || row.auth_source === 'ldap') { await password.dummyVerify(pw); await recordFailure(req, null, ''); await audit({ query: q }, null, 'login_failed', 'user', ident, 'unknown account', null, req.ip); return fail(); }
+  if (await accountBlocked(req, row)) {
     await audit({ query: q }, row, 'login_blocked', 'user', row.id, 'account locked', row.customer_id, req.ip);
     return fail(LOCKED);
   }
@@ -156,7 +179,7 @@ router.post('/login/mfa', wrap(async (req, res) => {
   if (!id) return res.redirect('/login');
   const row = (await q('select * from users where id = $1 and active', [id])).rows[0];
   if (!row || (req.session.mfaTries || 0) >= 5) { req.session.destroy(() => res.redirect('/login')); return; }
-  if (row.locked_until && new Date(row.locked_until) > new Date()) {
+  if (await accountBlocked(req, row)) {
     await audit({ query: q }, row, 'login_blocked', 'user', row.id, 'account locked', row.customer_id, req.ip);
     return req.session.destroy(() => res.redirect('/login?locked=1'));
   }

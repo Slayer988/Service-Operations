@@ -31,7 +31,7 @@
   <% } %>
 
   <% if (ticket.description) { %><% if (ticket.description_format === 'rich') { %><div class="desc rich"><%- fmt.rich(ticket.description) %></div><% } else { %><div class="desc"><%= ticket.description %></div><% } %><% } %>
-  <% if (attachments.length) { %><h2>Files</h2><ul class="plain"><% attachments.forEach(function (a) { %><li><a href="/attachments/<%= a.id %>"><%= a.filename %></a> <small><%= fmt.size(a.size_bytes) %> · scan: <%= a.scan_status.replace('_', ' ') %></small></li><% }) %></ul><% } %>
+  <% if (attachments.length) { %><h2>Files</h2><ul class="plain"><% attachments.forEach(function (a) { %><li><a href="/attachments/<%= a.id %>"><%= a.filename %></a><% if (a.internal) { %> <span class="pill">Internal</span><% } %> <small><%= fmt.size(a.size_bytes) %> · scan: <%= a.scan_status.replace('_', ' ') %></small></li><% }) %></ul><% } %>
 
   <h2>History</h2>
   <ol class="timeline">

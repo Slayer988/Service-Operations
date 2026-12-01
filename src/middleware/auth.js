@@ -18,7 +18,12 @@ async function loadUser(req, res, next) {
   try {
     req.user = null;
     await perms.refresh({ query: q });                    // the administrator's changes to what roles may do
-    const uid = req.session && req.session.uid;
+    let uid = req.session && req.session.uid;
+    // however active, a session ends after SESSION_MAX_HOURS (audit L8); one from before 1.28.1 starts counting now
+    if (uid && req.session) {
+      if (!req.session.startedAt) req.session.startedAt = Date.now();
+      else if (Date.now() - req.session.startedAt > config.sessionMaxHours * 3600 * 1000) { req.session.uid = null; uid = null; }
+    }
     if (uid) {
       const r = await q(
         `select u.*, c.status as customer_status, c.name as customer_name
@@ -27,7 +32,8 @@ async function loadUser(req, res, next) {
       if (u && u.active && u.customer_status !== 'suspended') req.user = u;
       else req.session.uid = null;
     }
-    res.locals.user = req.user;
+    // pages get the person without the password hash and the two-step secret (audit L5); routes keep the full row in req.user
+    if (req.user) { const { password_hash: _p, totp_secret: _t, ...pub } = req.user; res.locals.user = pub; } else res.locals.user = null;
     res.locals.can = (p) => perms.can(req.user, p);
     const marked = sessionLib.hasMarker(req.headers && req.headers.cookie);
     if (req.user) {

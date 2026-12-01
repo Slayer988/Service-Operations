@@ -82,7 +82,29 @@ async function daily(db) {
   await step('audit_check', () => verifyAudit(db));
   await step('quotes_expired', () => require('./quotes').expireDue(db));
   await step('guest_codes', () => require('./guest').purge(db));
+  await step('secrets_reencrypted', () => reencryptSecrets(db));
+  await step('login_failures', async () => (await db.query(`delete from login_failures where at < now() - interval '2 days'`)).rowCount);
   return out;
 }
 
-module.exports = { daily, purgeNotifications, purgeTickets, purgeAudit, verifyAudit, protectTotpSecrets };
+/** After DATA_KEY is set or rotated (audit L6): every stored secret is re-encrypted with the current key. Returns how many. */
+async function reencryptSecrets(db) {
+  const secrets = require('../lib/secrets');
+  let n = 0;
+  const again = (v) => { const plain = secrets.decrypt(v); return plain === null ? null : secrets.encrypt(plain); };
+  for (const r of (await db.query("select id, totp_secret from users where totp_secret like 'v_:%'")).rows) {
+    if (!secrets.stale(r.totp_secret)) continue;
+    const v = again(r.totp_secret); if (v) { await db.query('update users set totp_secret = $2 where id = $1', [r.id, v]); n += 1; }
+  }
+  for (const r of (await db.query("select id, secret_enc from mailboxes where secret_enc like 'v_:%'")).rows) {
+    if (!secrets.stale(r.secret_enc)) continue;
+    const v = again(r.secret_enc); if (v) { await db.query('update mailboxes set secret_enc = $2 where id = $1', [r.id, v]); n += 1; }
+  }
+  for (const key of ['smtp', 'ldap']) {
+    const cfg = await settings.get(db, key, null);
+    if (cfg && secrets.stale(cfg.password_enc)) { const v = again(cfg.password_enc); if (v) { await settings.set(db, key, { ...cfg, password_enc: v }); n += 1; } }
+  }
+  return n;
+}
+
+module.exports = { reencryptSecrets, daily, purgeNotifications, purgeTickets, purgeAudit, verifyAudit, protectTotpSecrets };

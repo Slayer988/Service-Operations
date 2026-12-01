@@ -11,6 +11,7 @@
   <dt>Symptoms</dt><dd class="pre"><%= p.description || '—' %></dd><dt>Root cause</dt><dd class="pre"><%= p.root_cause || 'Not yet known' %></dd><dt>Permanent fix</dt><dd class="pre"><%= p.permanent_fix || '—' %></dd>
 </dl></section>
 <section class="card" id="incidents"><h2>Incidents <span class="tag"><%= incidents.length %></span></h2>
+<% if (hiddenIncidents > 0) { %><p class="muted">And <%= hiddenIncidents %> linked ticket<%= hiddenIncidents === 1 ? '' : 's' %> in the Security queue, which your role does not show.</p><% } %>
 <% if (incidents.length) { %><table class="grid"><thead><tr><th>Ticket</th><th>Subject</th><th>Customer</th><th>Status</th><th>Opened</th><th></th></tr></thead><tbody>
 <% incidents.forEach(function (t) { %><tr><td><a href="/tickets/<%= t.ref %>"><%= t.ref %></a></td><td><%= t.subject %></td><td><%= t.customer_name || '—' %></td><td><%= statusLabels[t.status] %></td><td><%= fmt.date(t.created_at) %></td>
 <td><% if (canManage) { %><form method="post" action="/problems/<%= p.id %>/tickets/<%= t.id %>/unlink" class="inline"><%- include('../partials/csrf') %><button class="link" type="submit">Unlink</button></form><% } %></td></tr><% }) %></tbody></table>

@@ -315,10 +315,11 @@ async function supportReportData(db, id, { from = null, to = null } = {}) {
   const engineers = (await db.query('select u.id, u.name, u.email from opportunity_engineers e join users u on u.id = e.user_id where e.opportunity_id = $1 order by u.name', [id])).rows;
   const contacts = (await db.query('select name, title, email, phone from opportunity_contacts where opportunity_id = $1 order by id', [id])).rows;
   const today = new Date().toISOString().slice(0, 10);
-  const inPeriod = (col) => `(${from ? `${col} >= '${from}'::date` : 'true'} and ${to ? `${col} <= '${to}'::date` : 'true'})`;
+  // the period as query parameters $2 and $3 (audit L7), null for an open end
+  const inPeriod = (col) => `(($2::date is null or ${col} >= $2::date) and ($3::date is null or ${col} <= $3::date))`;
   const tasks = (await db.query(`select t.*, u.name as assignee_name from opp_tasks t left join users u on u.id = t.assignee_id where t.opportunity_id = $1 order by t.id`, [id])).rows.map((t) => ({ ...t, overdue: isOverdue(t, today) }));
   const activities = (await db.query(
-    `select a.*, u.name as by from opportunity_activities a left join users u on u.id = a.created_by where a.opportunity_id = $1 and ${inPeriod('a.activity_date')} order by a.activity_date, a.id`, [id])).rows;
+    `select a.*, u.name as by from opportunity_activities a left join users u on u.id = a.created_by where a.opportunity_id = $1 and ${inPeriod('a.activity_date')} order by a.activity_date, a.id`, [id, from || null, to || null])).rows;
   const solution = (await db.query(`select s.*, u.name as author from opportunity_solution_items s left join users u on u.id = s.author_id where s.opportunity_id = $1 order by s.id`, [id])).rows;
   const documents = (await db.query(`select a.filename, a.doc_kind, a.version, a.created_at, u.name as uploader from attachments a left join users u on u.id = a.uploaded_by where a.opportunity_id = $1 order by a.id`, [id])).rows;
   const resources = (await db.query(`select r.*, u.name as person from opportunity_resources r left join users u on u.id = r.user_id where r.opportunity_id = $1 order by r.id`, [id])).rows;

@@ -50,7 +50,7 @@ function createApp() {
       'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Cache-Control': 'no-store',
     });
-    if (config.secureCookies) res.set('Strict-Transport-Security', 'max-age=31536000');
+    if (config.secureCookies) res.set('Strict-Transport-Security', `max-age=31536000${config.hstsSubdomains ? '; includeSubDomains' : ''}`);
     next();
   });
   app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '1h', index: false, setHeaders: (r) => r.set('Cache-Control', 'public, max-age=3600') }));
@@ -76,7 +76,8 @@ function createApp() {
     req.flash = (type, msg) => { (req.session.flash = req.session.flash || []).push({ type, msg }); };
     res.locals.flash = req.session.flash || [];
     if (req.session.flash) req.session.flash = [];
-    res.locals.csrfToken = csrf.token(req);
+    // created when a page is drawn, not on every request: a redirect or a bot probing addresses stores no session (audit L2)
+    Object.defineProperty(res.locals, 'csrfToken', { enumerable: true, configurable: true, get: () => csrf.token(req) });
     res.locals.user = null;
     res.locals.can = () => false;
     res.locals.baseUrl = config.baseUrl;
@@ -223,6 +224,11 @@ function createApp() {
       return res.status(err.status || 400).render('error', { title: 'Cannot do that', message: err.userMessage });
     }
     if (err && err.code === 'LIMIT_FILE_SIZE') return res.status(413).render('error', { title: 'File too large', message: 'A file is larger than the upload limit.' });
+    // a form larger than the limit, a malformed address or form (audit L3): the request is refused, nothing is wrong with the server
+    if (err && (err.type === 'entity.too.large' || err.status === 413)) return res.status(413).render('error', { title: 'Too large', message: 'What was sent is larger than this form accepts.' });
+    if (err && (err instanceof URIError || err.status === 400 || err.type === 'entity.parse.failed' || err.code === 'LIMIT_FIELD_VALUE' || err.code === 'LIMIT_FIELD_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT')) {
+      return res.status(400).render('error', { title: 'Request rejected', message: 'The address or the form could not be read.' });
+    }
     console.error('[error]', req.method, req.originalUrl, err && err.stack ? err.stack : err);
     return res.status(500).render('error', { title: 'Something went wrong', message: 'The problem has been logged. Please try again, or contact the service desk if it continues.' });
   });

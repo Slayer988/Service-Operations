@@ -19,11 +19,12 @@ Optional
   --timezone ZONE         Default Africa/Nairobi
   --demo                  Load demo data so you can try every screen (remove it later: node scripts/demo-data.js remove)
   --skip-tests            Do not run the integration tests before starting
+  --with-clamav           Install ClamAV (from EPEL) and scan every uploaded and e-mailed file
   --offline-bundle FILE   node_modules.tar.gz built with scripts/make-offline-bundle.sh (no internet needed)
 USAGE
 }
 
-DOMAIN=""; TLS=1; CERT_IN=""; KEY_IN=""; ADMIN_EMAIL=""; ADMIN_NAME=""; TZONE="Africa/Nairobi"; DEMO=0; RUN_TESTS=1; BUNDLE=""
+DOMAIN=""; TLS=1; CERT_IN=""; KEY_IN=""; ADMIN_EMAIL=""; ADMIN_NAME=""; TZONE="Africa/Nairobi"; DEMO=0; RUN_TESTS=1; BUNDLE=""; CLAMAV=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="${2:-}"; shift 2;;
@@ -35,6 +36,7 @@ while [ $# -gt 0 ]; do
     --timezone) TZONE="${2:-}"; shift 2;;
     --demo) DEMO=1; shift;;
     --skip-tests) RUN_TESTS=0; shift;;
+    --with-clamav) CLAMAV=1; shift;;
     --offline-bundle) BUNDLE="${2:-}"; shift 2;;
     -h|--help) usage; exit 0;;
     *) echo "Unknown option: $1" >&2; usage; exit 1;;
@@ -108,6 +110,11 @@ id "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell
 # The database role has the same name as the system user: unix socket + peer authentication, so there is no database password.
 runuser -u postgres -- psql -tAc "select 1 from pg_roles where rolname='$APP_USER'" | grep -q 1 || runuser -u postgres -- psql -c "create role $APP_USER login" >/dev/null
 runuser -u postgres -- psql -tAc "select 1 from pg_database where datname='itsm'" | grep -q 1 || runuser -u postgres -- createdb -O "$APP_USER" -E UTF8 itsm
+# Two database accounts (1.28.1): itsm_owner owns the tables and runs the migrations (it cannot sign in); the application's account
+# only reads and writes rows, and can only add to the audit log, so a compromised application cannot rewrite history or drop the guards.
+runuser -u postgres -- psql -tAc "select 1 from pg_roles where rolname='itsm_owner'" | grep -q 1 || runuser -u postgres -- psql -c "create role itsm_owner nologin" >/dev/null
+runuser -u postgres -- psql -d itsm -v ON_ERROR_STOP=1 -c "reassign owned by $APP_USER to itsm_owner" >/dev/null || die "Could not hand the tables to itsm_owner."
+runuser -u postgres -- psql -d itsm -v ON_ERROR_STOP=1 -c "revoke create on schema public from public" >/dev/null || true
 
 # ---------------------------------------------------------------- application code
 say "Installing the application into $APP_DIR/app"
@@ -139,6 +146,9 @@ fi
 # Values that contain spaces must be quoted (the file is read by bash and by systemd); repairs files written by an earlier 1.2.0 pre-release.
 sed -i -E 's#^(MAIL_FROM|APP_NAME)=([^"].*[ ].*)$#\1="\2"#' "$ENV_FILE"
 set_env() { if grep -q "^$1=" "$ENV_FILE"; then sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"; else echo "$1=$2" >> "$ENV_FILE"; fi; }
+# A separate key for stored secrets (1.28.1): added once, never overwritten. To rotate it, move the old value to DATA_KEY_PREVIOUS and
+# set a new DATA_KEY; the nightly maintenance re-encrypts everything, then DATA_KEY_PREVIOUS can be removed.
+grep -q '^DATA_KEY=.\{32,\}' "$ENV_FILE" || set_env DATA_KEY "$(openssl rand -hex 32)"
 SCHEME=$([ "$TLS" -eq 1 ] && echo https || echo http)
 set_env BASE_URL "$SCHEME://$DOMAIN"
 set_env APP_TIMEZONE "$TZONE"
@@ -164,7 +174,10 @@ if [ "$RUN_TESTS" -eq 1 ]; then
   rm -rf /tmp/itsm-test-storage
 fi
 say "Creating or updating database tables"
-appnode scripts/migrate.js
+# as the schema owner (through the postgres account); then the application's account gets data rights only
+runuser -u postgres -- env PGHOST=/var/run/postgresql PGUSER=postgres PGDATABASE=itsm MIGRATE_ROLE=itsm_owner MIGRATE_APP_ROLE="$APP_USER" \
+  node "$APP_DIR/app/scripts/migrate.js" || die "The database migration failed (see above)."
+
 
 # ---------------------------------------------------------------- TLS, nginx, SELinux, firewall
 if [ "$TLS" -eq 1 ]; then
@@ -193,7 +206,13 @@ nginx -t
 
 if command -v getenforce >/dev/null && [ "$(getenforce)" != "Disabled" ]; then
   say "Configuring SELinux (staying in enforcing mode)"
-  setsebool -P httpd_can_network_connect 1
+  # nginx may connect to the application's port only (1.28.1), not to any address: label port 3000 as a web port
+  if semanage port -a -t http_port_t -p tcp 3000 2>/dev/null || semanage port -m -t http_port_t -p tcp 3000 2>/dev/null; then
+    setsebool -P httpd_can_network_connect 0
+  else
+    echo "WARNING: could not label port 3000 for nginx; allowing nginx network connections instead."
+    setsebool -P httpd_can_network_connect 1
+  fi
   semanage fcontext -a -t httpd_sys_content_t "$PUBLIC_DIR(/.*)?" 2>/dev/null || semanage fcontext -m -t httpd_sys_content_t "$PUBLIC_DIR(/.*)?"
   restorecon -R "$PUBLIC_DIR"
   [ "$TLS" -eq 1 ] && restorecon -R "$PKI_DIR"
@@ -202,6 +221,24 @@ fi
 if systemctl is-active --quiet firewalld || systemctl enable --now firewalld >/dev/null 2>&1; then
   say "Opening ports 80 and 443"
   firewall-cmd --permanent --add-service=http >/dev/null; firewall-cmd --permanent --add-service=https >/dev/null; firewall-cmd --reload >/dev/null
+fi
+
+# ---------------------------------------------------------------- virus scanning (optional, 1.28.1)
+if [ "$CLAMAV" -eq 1 ]; then
+  say "Installing ClamAV: uploaded and e-mailed files are scanned before they are kept"
+  dnf -y install oracle-epel-release-el9 >/dev/null 2>&1 || dnf -y install epel-release >/dev/null 2>&1 || true
+  dnf -y install clamav clamd clamav-update >/dev/null || die "Could not install ClamAV (it comes from the EPEL repository)."
+  sed -i 's/^Example/#Example/' /etc/freshclam.conf /etc/clamd.d/scan.conf
+  grep -q '^LocalSocket ' /etc/clamd.d/scan.conf || echo 'LocalSocket /run/clamd.scan/clamd.sock' >> /etc/clamd.d/scan.conf
+  grep -q '^LocalSocketGroup ' /etc/clamd.d/scan.conf || echo 'LocalSocketGroup virusgroup' >> /etc/clamd.d/scan.conf
+  grep -q '^LocalSocketMode ' /etc/clamd.d/scan.conf || echo 'LocalSocketMode 660' >> /etc/clamd.d/scan.conf
+  getent group virusgroup >/dev/null && usermod -aG virusgroup "$APP_USER"
+  command -v setsebool >/dev/null && setsebool -P antivirus_can_scan_system 1 || true
+  freshclam >/dev/null 2>&1 || echo "WARNING: the first virus database download failed; clamav-freshclam will retry."
+  systemctl enable --now clamav-freshclam >/dev/null 2>&1 || true
+  systemctl enable --now clamd@scan || die "ClamAV did not start. Run: journalctl -u clamd@scan"
+  # --fdpass: the application hands the open file to the scanner, so ClamAV needs no access to the storage folder
+  if grep -q '^AV_COMMAND=' "$ENV_FILE"; then sed -i 's|^AV_COMMAND=.*|AV_COMMAND="clamdscan --no-summary --fdpass"|' "$ENV_FILE"; else echo 'AV_COMMAND="clamdscan --no-summary --fdpass"' >> "$ENV_FILE"; fi
 fi
 
 # ---------------------------------------------------------------- services

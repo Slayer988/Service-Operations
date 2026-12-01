@@ -14,8 +14,19 @@ const dirs = {
 function ensureDirs() { for (const d of Object.values(dirs)) fs.mkdirSync(d, { recursive: true, mode: 0o750 }); }
 
 function safeName(name) {
-  const base = path.basename(String(name || 'file')).replace(/[\u0000-\u001F"\\/<>:|?*]/g, '_').trim();
+  // trailing dots and spaces are dropped (Windows drops them when saving, so "setup.exe." would become setup.exe: audit M2)
+  const base = path.basename(String(name || 'file')).replace(/[\u0000-\u001F"\\/<>:|?*\u202E\u200E\u200F]/g, '_').trim().replace(/[.\s]+$/, '');
   return (base || 'file').slice(0, 180);
+}
+/** Programs are refused by their content too, whatever they are called (audit M2). */
+function executableKind(data) {
+  if (!data || data.length < 4) return null;
+  if (data[0] === 0x4d && data[1] === 0x5a) return 'Windows';                                                 // MZ
+  if (data[0] === 0x7f && data[1] === 0x45 && data[2] === 0x4c && data[3] === 0x46) return 'Linux';            // ELF
+  const m = data.readUInt32BE(0);
+  if ([0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe].includes(m)) return 'macOS or Java';         // Mach-O, fat binary / class
+  if (data[0] === 0x23 && data[1] === 0x21) return 'script';                                                   // #!
+  return null;
 }
 function extOf(name) { const m = /\.([A-Za-z0-9]{1,10})$/.exec(name); return m ? m[1].toLowerCase() : ''; }
 
@@ -28,6 +39,8 @@ async function storeFile({ srcPath, buffer, filename, mime, maxBytes, blockedExt
   const ext = extOf(name);
   if (blockedExt.includes(ext)) return { rejected: `File type .${ext} is not allowed` };
   const data = buffer || await fsp.readFile(srcPath);
+  const kind = executableKind(data);
+  if (kind) return { rejected: `File is a program (${kind}), which is not allowed` };
   if (data.length > maxBytes) return { rejected: `File is larger than ${Math.round(maxBytes / 1048576)} MB` };
   if (data.length === 0) return { rejected: 'File is empty' };
   ensureDirs();
@@ -69,4 +82,4 @@ async function removeStored(name) {
   await fsp.unlink(file).catch(() => {});
 }
 
-module.exports = { dirs, ensureDirs, storeFile, attachmentPath, saveRaw, readRaw, removeTmp, removeStored, safeName };
+module.exports = { executableKind, dirs, ensureDirs, storeFile, attachmentPath, saveRaw, readRaw, removeTmp, removeStored, safeName };

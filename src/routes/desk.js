@@ -41,7 +41,8 @@ async function sheet(req) {
   const who = all ? (req.query.user === 'all' ? 'all' : (u.id(req.query.user) || req.user.id)) : req.user.id;
   const params = [week, end]; let where = 'tt.work_date between $1 and $2';
   if (who !== 'all') { params.push(who); where += ` and tt.user_id = $${params.length}`; }
-  const rows = (await q(`select tt.id, tt.work_date, tt.minutes, tt.billable, tt.note, t.ref, t.subject, c.name as customer_name, us.name as user_name
+  const rows = (await q(`select tt.id, tt.work_date, tt.minutes, tt.billable, case when ${perms.ticketVisibility(req.user, 't')} then tt.note else '' end as note, t.ref,
+                                case when ${perms.ticketVisibility(req.user, 't')} then t.subject else '(Security queue)' end as subject, c.name as customer_name, us.name as user_name
                            from ticket_time tt join tickets t on t.id = tt.ticket_id left join customers c on c.id = t.customer_id join users us on us.id = tt.user_id
                           where ${where} order by tt.work_date, us.name, t.ref`, params)).rows;
   return { all, week, end, who, rows };

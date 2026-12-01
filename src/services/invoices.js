@@ -8,6 +8,7 @@ const Q = require('./quotes');                       // the same line arithmetic
 const settings = require('../lib/settings');
 const audit = require('../lib/audit');
 const pdf = require('../lib/pdf');
+const perms = require('../lib/perms');
 const u = require('../lib/util');
 const config = require('../config');
 
@@ -68,17 +69,20 @@ async function addEvent(db, id, actor, text) {
   await db.query('insert into invoice_events (invoice_id, actor_id, text) values ($1,$2,$3)', [id, actor ? actor.id : null, String(text).slice(0, 2000)]);
 }
 /** What this invoice billed: contract instalments and time entries (grouped per ticket). */
-async function billed(db, id) {
+async function billed(db, id, user = null) {
+  const subj = user ? `case when ${perms.ticketVisibility(user, 't')} then t.subject else '(Security queue)' end` : 't.subject';
   return {
     instalments: (await db.query(`select cp.*, c.reference as contract_ref from contract_payments cp join contracts c on c.id = cp.contract_id where cp.invoice_id = $1 order by cp.due_date`, [id])).rows,
-    time: (await db.query(`select t.id, t.ref, t.subject, sum(tt.minutes)::int as minutes, count(*)::int as entries from ticket_time tt join tickets t on t.id = tt.ticket_id
+    time: (await db.query(`select t.id, t.ref, ${subj} as subject, sum(tt.minutes)::int as minutes, count(*)::int as entries from ticket_time tt join tickets t on t.id = tt.ticket_id
                             where tt.invoice_id = $1 group by t.id order by t.ref`, [id])).rows,
   };
 }
 
 /** What can be billed to a customer now: instalments not yet billed (due by `upto`, or all with all=true), accepted quotes not on a live
  *  invoice, and chargeable time not yet billed (logged by `upto`), per ticket. */
-async function billable(db, customerId, upto) {
+async function billable(db, customerId, upto, user = null) {
+  // a Security-queue ticket's subject only for those who may see it (audit H2); its time can still be billed
+  const subj = user ? `case when ${perms.ticketVisibility(user, 't')} then t.subject else '(Security queue)' end` : 't.subject';
   const instalments = (await db.query(
     `select cp.id, cp.due_date, cp.description, cp.amount, c.id as contract_id, c.reference as contract_ref, c.title as contract_title, c.currency
        from contract_payments cp join contracts c on c.id = cp.contract_id
@@ -89,7 +93,7 @@ async function billable(db, customerId, upto) {
       where qu.customer_id = $1 and qu.status = 'accepted'
         and not exists (select 1 from invoices i where i.quote_id = qu.id and i.status <> 'cancelled') order by qu.id desc`, [customerId])).rows;
   const time = (await db.query(
-    `select t.id, t.ref, t.subject, sum(tt.minutes)::int as minutes, count(*)::int as entries, min(tt.work_date) as first_day, max(tt.work_date) as last_day
+    `select t.id, t.ref, ${subj} as subject, sum(tt.minutes)::int as minutes, count(*)::int as entries, min(tt.work_date) as first_day, max(tt.work_date) as last_day
        from ticket_time tt join tickets t on t.id = tt.ticket_id
       where t.customer_id = $1 and tt.billable and tt.invoice_id is null and tt.work_date <= $2::date and not coalesce(t.non_chargeable, false)
       group by t.id order by t.ref`, [customerId, upto])).rows;
@@ -141,7 +145,7 @@ async function create(db, input, picks, actor, ip, today) {
   const s = await listSettings(db);
   if (!h.due_date && s.dueDays) h.due_date = addDays(h.issue_date || today, s.dueDays); // the standard terms (Settings) unless a date is given
   const upto = picks.upto || today;
-  const avail = await billable(db, h.customer_id, upto);
+  const avail = await billable(db, h.customer_id, upto, actor);
   const out = []; const notes = [];
   const want = (ids) => [...new Set((ids || []).map(Number).filter(Boolean))];
 

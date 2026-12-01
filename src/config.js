@@ -32,6 +32,9 @@ const config = {
   avCommand: process.env.AV_COMMAND || '', // e.g. "clamscan --no-summary"
   lockoutAttempts: int(process.env.LOCKOUT_ATTEMPTS, 5),
   lockoutMinutes: int(process.env.LOCKOUT_MINUTES, 15),
+  // the longest a session lives even while in use (audit L8), 1 to 72 hours
+  sessionMaxHours: Math.min(72, Math.max(1, int(process.env.SESSION_MAX_HOURS, 12))),
+  hstsSubdomains: bool(process.env.HSTS_INCLUDE_SUBDOMAINS, false),
 };
 
 config.validate = function validate() {

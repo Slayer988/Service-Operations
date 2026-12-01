@@ -21,7 +21,28 @@ function headerMap(parsed) {
     if (v === undefined || v === null) continue;
     out[k] = (typeof v === 'string' ? v : (v.text || v.value ? (v.text || JSON.stringify(v.value)) : String(v))).slice(0, 2000);
   }
+  // The receiving server puts its own Authentication-Results on top; a sender can add more below it, so only the first one counts (audit M1).
+  const top = (parsed.headerLines || []).find((h) => String(h.key).toLowerCase() === 'authentication-results');
+  if (top) out['x-auth-top'] = String(top.line).replace(/^[^:]*:\s*/, '').replace(/\s+/g, ' ').slice(0, 2000);
   return out;
+}
+
+const domainOf = (addr) => String(addr || '').toLowerCase().split('@')[1] || '';
+const aligned = (d, from) => !!d && !!from && (from === d || from.endsWith(`.${d}`) || d.endsWith(`.${from}`));
+/**
+ * Did the receiving mail server confirm the sender (audit M1)? DMARC pass, or DKIM / SPF pass for the From domain (or a related one).
+ * Only the topmost Authentication-Results counts (see headerMap). Returns 'pass', 'fail' or 'none' (no result to go on).
+ */
+function senderCheck(headers, fromAddr) {
+  const h = headers || {};
+  const a = String(h['x-auth-top'] || (typeof h['authentication-results'] === 'string' && !h['authentication-results'].includes('","') ? h['authentication-results'] : '') || '');
+  if (authFailed({ 'authentication-results': a, 'received-spf': h['received-spf'] })) return 'fail';
+  if (!a) return 'none';
+  const from = domainOf(fromAddr);
+  if (/\bdmarc=pass\b/i.test(a)) return 'pass';
+  for (const m of a.matchAll(/\bdkim=pass\b[^;]*?\bheader\.(?:d|i)=@?([a-z0-9.-]+)/gi)) if (aligned(m[1].toLowerCase(), from)) return 'pass';
+  for (const m of a.matchAll(/\bspf=pass\b[^;]*?\bsmtp\.mailfrom=(?:[^@;\s]*@)?([a-z0-9.-]+)/gi)) if (aligned(m[1].toLowerCase(), from)) return 'pass';
+  return 'none';
 }
 
 /** True for automatic replies, bulk mail, bounces and our own notifications (EMAIL-007 loop protection). */
@@ -127,16 +148,21 @@ async function handle(db, row, parsed) {
   const automated = isAutomated(headers, sender, own);
   if (automated) return { outcome: 'ignored', detail: `Ignored: ${automated}` };
 
-  const st = await settings.getAll(db, ['attachment_blocked_ext', 'attachment_max_mb', 'email_ack_per_sender_per_hour', 'reopen_window_days']);
+  const st = await settings.getAll(db, ['attachment_blocked_ext', 'attachment_max_mb', 'email_ack_per_sender_per_hour', 'reopen_window_days', 'inbound_sender_check']);
   const text = bodyText(parsed);
-  const suspicious = authFailed(headers);
+  // 'strict' (default): a sender is believed only when the mail server confirmed them. 'relaxed': customers are believed unless the
+  // check failed (for mail servers that add no results). Staff are always checked strictly: a forged staff reply is the worst case.
+  const check = senderCheck(headers, sender);
+  const strict = st.inbound_sender_check !== 'relaxed';
+  const suspicious = check === 'fail';
 
   // Who is the sender? (EMAIL-005) Only an exact match to a registered, active user is trusted.
   const person = suspicious ? null : (await db.query(
     `select u.id, u.name, u.email, u.kind, u.role, u.customer_id, c.status as customer_status
        from users u left join customers c on c.id = u.customer_id
       where lower(u.email) = $1 and u.active`, [sender])).rows[0] || null;
-  const trusted = person && (person.kind === 'staff' || person.customer_status === 'active') ? person : null;
+  const confirmed = check === 'pass' || (!strict && check === 'none' && person && person.kind === 'customer');
+  const trusted = person && confirmed && (person.kind === 'staff' || person.customer_status === 'active') ? person : null;
 
   // Is it a reply? Match on our own message ids first, then on a ticket reference in the subject (EMAIL-006).
   let ticket = null;
@@ -176,7 +202,7 @@ async function handle(db, row, parsed) {
   }
 
   // ---- a reply to a ticket raised without signing in, from the address that was confirmed with a code (and passed the sender checks)
-  if (ticket && !trusted && !suspicious && ticket.raised_by_guest && String(ticket.requester_email || '').toLowerCase() === sender) {
+  if (ticket && !trusted && (check === 'pass' || (!strict && check === 'none')) && ticket.raised_by_guest && String(ticket.requester_email || '').toLowerCase() === sender) {
     const stripped = stripQuoted(text);
     const guestAuthor = { id: null, kind: 'customer', name: row.from_name || ticket.requester_name || sender, email: sender, customer_id: ticket.customer_id };
     const t = await tickets.addComment(db, ticket, { author: null, authorLabel: guestAuthor.name, body: stripped || '(empty message)', internal: false, source: 'email', messageId: row.provider_message_id });
@@ -342,4 +368,4 @@ async function testConnection(mailbox, ctxOverrides = {}) {
   try { return await p.test(mailbox, ctx); } catch (err) { return { ok: false, message: scrub(err, p.secrets(mailbox, ctx.env)) }; }
 }
 
-module.exports = { isAutomated, authFailed, extractRef, cleanSubject, stripQuoted, bodyText, ingest, processMessage, reprocess, retryFailed, syncMailbox, testConnection };
+module.exports = { senderCheck, isAutomated, authFailed, extractRef, cleanSubject, stripQuoted, bodyText, ingest, processMessage, reprocess, retryFailed, syncMailbox, testConnection };

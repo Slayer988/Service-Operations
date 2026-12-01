@@ -19,7 +19,7 @@ tar xzf service-operations-<version>.tar.gz && cd service-operations
 ```
 
 Options: `--no-tls` (plain HTTP, testing only), `--cert F --key F` (your certificate; otherwise a self-signed one is made),
-`--demo` (sample customers and users), `--skip-tests`, `--offline-bundle FILE`.
+`--demo` (sample customers and users), `--skip-tests`, `--offline-bundle FILE`, `--with-clamav` (virus scanning, see below).
 
 What it does: installs Node, PostgreSQL 15, Nginx; creates the `itsm` OS user and database role (peer authentication over a unix socket, no database
 password); copies the app to `/opt/itsm/app`; writes `/etc/itsm/itsm.env` with a generated `SESSION_SECRET`; **runs the unit and integration tests against a
@@ -34,6 +34,25 @@ copy it to the server and pass `--offline-bundle node_modules.tar.gz`. The serve
 `login.microsoftonline.com` + `graph.microsoft.com` (Microsoft 365) or `oauth2.googleapis.com` + `gmail.googleapis.com` (Google) for those mailboxes.
 
 Uninstall: `./uninstall.sh` (keeps data) or `./uninstall.sh --purge-data`.
+
+### Security set-up (1.28.1)
+
+- **Two database accounts.** `itsm_owner` owns the tables and runs the migrations (it cannot sign in; the installer uses it through the
+  `postgres` account). The application's account `itsm` reads and writes rows only: it cannot change tables or triggers, and it can only
+  add to the audit log, never change or delete it. Upgrading an existing server with `./install.sh` hands the tables over automatically.
+  Run migrations by hand only this way: `runuser -u postgres -- env PGHOST=/var/run/postgresql PGUSER=postgres PGDATABASE=itsm MIGRATE_ROLE=itsm_owner MIGRATE_APP_ROLE=itsm node /opt/itsm/app/scripts/migrate.js`.
+- **Virus scanning.** `--with-clamav` installs ClamAV from EPEL, starts `clamd@scan` and `clamav-freshclam`, and sets
+  `AV_COMMAND="clamdscan --no-summary --fdpass"`. Without it files are stored as "not scanned" and Administration shows a warning.
+- **DATA_KEY** in `/etc/itsm/itsm.env` encrypts stored secrets (directory and mailbox passwords, two-step secrets); the installer generates it.
+  To rotate: move the old value to `DATA_KEY_PREVIOUS`, set a new `DATA_KEY`, restart; the nightly maintenance re-encrypts everything, then
+  remove `DATA_KEY_PREVIOUS`. `SESSION_SECRET` can now be changed without losing stored secrets (everyone is signed out).
+- **E-mail senders** are believed only when the mail server confirmed them (SPF, DKIM or DMARC pass in its `Authentication-Results`);
+  others go to Verification. Microsoft 365 and Google add these results. Settings, Security can relax this for customers (never for staff).
+- **Sign-in**: wrong passwords lock an account for the address they come from; 30 failures from one address block that address for
+  `LOCKOUT_MINUTES`; 50 failures on one account in an hour from several places lock it for everyone. Sessions end after
+  `SESSION_IDLE_MINUTES` without activity and after `SESSION_MAX_HOURS` (default 12) in any case.
+- **HTTPS**: HSTS is sent when `BASE_URL` is https; set `HSTS_INCLUDE_SUBDOMAINS=true` once every sub-domain serves HTTPS. With SELinux,
+  nginx may connect only to the application's port (3000), not anywhere.
 
 ### Upgrading from 1.0.0, 1.1.0, 1.2.0 or 1.3.0
 Unpack 1.9.0 and run `./install.sh` again with the same options. Migrations 003–012 add directory users, mailbox monitoring, the new mailbox
@@ -170,6 +189,7 @@ disabled in AD and ends their sessions; it does nothing at all when the director
 * **Desk productivity** (1.26.0): time logged on tickets with a weekly timesheet (`ticket_time`), reply templates with placeholders (`reply_templates`), automation rules applied to every new ticket (`automation_rules`), and one-click satisfaction ratings from the resolved e-mail, signed per ticket with an HMAC of the session secret (`tickets.satisfaction_at`, `satisfaction_via`).
 * **Invoicing, budgets, supplier performance** (1.27.0): invoices raised from contract instalments, accepted quotes and chargeable time, with payments and PDF (`invoices`, `invoice_lines`, `invoice_payments`; billed items are marked on `contract_payments.invoice_id` and `ticket_time.invoice_id`); project budget against committed and spent purchase orders and invoiced income; on-time delivery and quality per supplier (`purchase_orders.quality`). The menu is grouped into foldable sections.
 * **Access** (1.28.0): role-based permissions with additional roles per person (`users.extra_roles`), administrator changes on top of the defaults in `src/lib/perms.js` (`role_permissions`, refreshed every 15 seconds and at once after a change), access reviews kept as evidence (`access_reviews`). The Operations Overview is the home page; the Service Desk dashboard is at `/service-desk`.
+* **Security fixes** (1.28.1): every finding of the 1.28.0 security audit that could be fixed in the application or the installer (see CHANGELOG).
 * **Asset register** (1.24.0): equipment, licences and subscriptions per customer site (tables `assets`, `asset_events`, `ticket_assets`), with warranty and expiry dates, linked to CSIDs, contracts, suppliers, purchase orders and tickets; CSV import at `/assets/import` (template provided, all-or-nothing); customers see theirs under *Our Equipment* in the portal.
 * **Approvals** (1.23.0): quotes above a limit or discount are approved before they are sent, and purchase orders before they are issued (a second approver for large orders). Limits per currency, the discount and the approving roles are in Settings → Approvals; requests and decisions are in the table `approvals`, each item's history and the audit log. Nobody approves their own item, and a change after approval withdraws it.
 * **Company branding** (1.22.0): Settings → Company branding takes the company logo (PNG or JPEG, up to 1 MB, stored in the database table `branding_assets`, so it is included in the normal database backup) and the company name. The logo appears on the sign-in page, in the menu, on the portal and request pages and at the top of every PDF; the name in page titles, footers and Excel titles. The logo is served at `/branding/logo` without signing in (the sign-in page needs it).
@@ -205,7 +225,7 @@ Menu → **Knowledge Base** (staff) and **Help Articles** (customer portal). Art
 | Logs | `journalctl -u itsm-web -u itsm-worker -f` |
 | Health | `curl -s http://127.0.0.1:3000/healthz` |
 | New admin / reset password | `cd /opt/itsm/app && sudo -u itsm env $(cat /etc/itsm/itsm.env \| xargs) node scripts/create-admin.js --email a@b.c --name "A B" --role platform_admin --password '...'` |
-| Run migrations | `cd /opt/itsm/app && sudo -u itsm env $(cat /etc/itsm/itsm.env \| xargs) node scripts/migrate.js` |
+| Run migrations | `runuser -u postgres -- env PGHOST=/var/run/postgresql PGUSER=postgres PGDATABASE=itsm MIGRATE_ROLE=itsm_owner MIGRATE_APP_ROLE=itsm node /opt/itsm/app/scripts/migrate.js` (the installer does this) |
 | Demo data | `node scripts/demo-data.js load` / `status` / `remove` (see section 12; password `Demo-Passw0rd-2026!`) |
 
 ## 8. Backup and restore

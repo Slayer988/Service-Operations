@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.28.1 — security fixes
+Every finding of the 1.28.0 security audit that can be fixed in the application or the installer (migration 028).
+- **H1 Files on internal notes no longer reach customers.** A file added with an internal note is internal (marked *Internal* for staff); customers never see it listed and get 404 if they try to download it. The migration marks files already stored alongside an internal note (same ticket, same staff author, within 2 minutes) as internal.
+- **H2 Security-queue tickets no longer leak through other pages.** The new-problem and new-notice forms, linking tickets to problems and changes, the problem, change and asset pages, timesheets and invoices all apply the same rule as the ticket page. Linked Security tickets are counted, not shown, for those without Security access; invoices and timesheets show "(Security queue)" instead of the subject.
+- **M1 Forged e-mail.** A sender is believed only when the receiving mail server confirmed them: DMARC pass, or DKIM/SPF pass for the From domain, read from the topmost `Authentication-Results` only (a sender cannot add their own). Otherwise the message goes to Verification. Setting *Trust e-mail senders* (Settings, Security): strict (default) or relaxed for customers; staff addresses are always strict.
+- **M2 Uploads.** Trailing dots and spaces are removed before the type check (`setup.exe.`), right-to-left characters are removed from names, programs are refused by their content (Windows, Linux, macOS, Java, scripts) whatever they are called, and about 80 more risky types are refused by default (macro documents, installers, HTML, scripts, disk images). `install.sh --with-clamav` installs and connects ClamAV.
+- **M3 Account lock-out.** Wrong passwords and codes lock an account only for the address they come from, so an outsider cannot lock out a real user (or the administrator). 30 failures from one address on any accounts block that address; 50 failures on one account in an hour from several places lock it for everyone (audited). A good sign-in or an administrator's reset clears the count.
+- **M4 Audit log.** The installer now creates `itsm_owner` (owns the tables, runs migrations, cannot sign in) and gives the application's account data rights only: it can add to the audit log but not change or delete it, nor drop its guards. The retention purge runs with the owner's rights and always keeps at least a year.
+- **L1** Customer users created or reset by staff must change their one-time password at the next sign-in; a reset also ends their sessions.
+- **L2** A session is stored only when a page is drawn, not for every redirect or probe.
+- **L3** A malformed address answers 400 and an oversized form 413, instead of a server error.
+- **L4** `HSTS_INCLUDE_SUBDOMAINS`; Administration warns when the site is not on HTTPS.
+- **L5** Pages receive the signed-in person without the password hash and the two-step secret.
+- **L6** `DATA_KEY` encrypts stored secrets, separate from `SESSION_SECRET`, with rotation through `DATA_KEY_PREVIOUS` and a nightly re-encryption.
+- **L7** The opportunity support report's period is passed as query parameters.
+- **L8** Sessions also end after `SESSION_MAX_HOURS` (default 12) however active. A customer admin adding a user is no longer told whether the address exists elsewhere. With SELinux, nginx may connect only to the application's port. mailparser 3.15.1, nodemailer 10.6.2.
+- **Administration, Security checks**: warnings for virus scanning off, no HTTPS, relaxed e-mail trust, administrators without two-step verification, and an access review that is due.
+- Tests for every finding (unit and through the real app).
+
 ## 1.28.0
 - **The Operations Overview is the home page** (`/`). The ticket dashboard is now the **Service Desk Dashboard** (`/service-desk`), first in the Service Desk group of the menu, and **Reports** moved into the Service Desk group (the Insights group is gone). Old links to `/operations` and `/business` lead to the home page, keeping the chosen week.
 - **Access review: role-based access tightened and made manageable** (migration 027):

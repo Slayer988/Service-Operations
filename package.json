@@ -1,6 +1,6 @@
 {
   "name": "service-operations",
-  "version": "1.28.0",
+  "version": "1.28.1",
   "description": "Service Operations (Ops) - multi-tenant service operations platform: tickets, SLAs, e-mail to ticket, service catalogue, contracts, tender management, pipeline tracking",
   "private": true,
   "license": "UNLICENSED",
@@ -21,9 +21,9 @@
     "express-session": "^1.18.1",
     "imapflow": "^1.0.164",
     "ldapts": "^7.0.0",
-    "mailparser": "^3.7.1",
+    "mailparser": "^3.15.1",
     "multer": "^2.0.2",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.2",
     "pg": "^8.13.1"
   },
   "overrides": {

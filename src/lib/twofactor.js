@@ -4,7 +4,7 @@
 // (services/maintenance.js does it for all of them when the worker starts).
 const secrets = require('./secrets');
 
-const isEncrypted = (stored) => typeof stored === 'string' && stored.startsWith('v1:');
+const isEncrypted = (stored) => secrets.isEncrypted(stored);
 
 /** The text to store for a secret. */
 const protect = (secret) => secrets.encrypt(secret);
