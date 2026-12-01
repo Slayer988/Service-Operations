@@ -19,7 +19,7 @@ const { requireStaff, requireLogin, requirePerm } = require('../middleware/auth'
 
 const router = express.Router();
 const search = require('../lib/search');
-const { BREACHED, OPEN } = dashboard;
+const { BREACHED, OPEN, WARNED } = dashboard;
 
 // The Service Desk dashboard (the home page until 1.28; the home page is now the Operations Overview)
 router.get('/service-desk', requireStaff, wrap(async (req, res, next) => {
@@ -41,12 +41,16 @@ router.get('/tickets', requireStaff, requirePerm('ticket.view'), wrap(async (req
   const params = [];
   const vis = perms.ticketVisibility(req.user, params, 't');
   const where = [vis, 'not t.needs_verification'];
-  const view = u.oneOf(req.query.view, ['open', 'all', 'mine', 'unassigned', 'breached', 'closed'], 'open');
+  // in_progress, at_risk and resolved_7d (1.28.6) are what the Service Desk dashboard tiles count, so a tile opens exactly its tickets
+  const view = u.oneOf(req.query.view, ['open', 'all', 'mine', 'unassigned', 'breached', 'closed', 'in_progress', 'at_risk', 'resolved_7d'], 'open');
   if (view === 'open') where.push(OPEN);
   if (view === 'closed') where.push(`not (${OPEN})`);
   if (view === 'mine') { params.push(req.user.id); where.push(`${OPEN} and t.assignee_id = $${params.length}`); }
   if (view === 'unassigned') where.push(`${OPEN} and t.assignee_id is null`);
   if (view === 'breached') where.push(`${OPEN} and ${BREACHED}`);
+  if (view === 'in_progress') where.push(`t.status = 'in_progress'`);
+  if (view === 'at_risk') where.push(`${OPEN} and not (${BREACHED}) and ${WARNED}`);
+  if (view === 'resolved_7d') where.push(`t.resolved_at >= now() - interval '7 days'`);
   const type = u.oneOf(req.query.type, ['incident', 'request']); if (type) { params.push(type); where.push(`t.type = $${params.length}`); }
   const pr = u.intIn(req.query.priority, 1, 4); if (pr) { params.push(pr); where.push(`t.priority = $${params.length}`); }
   const cu = u.id(req.query.customer); if (cu) { params.push(cu); where.push(`t.customer_id = $${params.length}`); }

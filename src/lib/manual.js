@@ -227,7 +227,7 @@ function sections(user) {
     },
     {
       id: 'operations', title: 'Operations Overview', who: 'staff', perm: 'operations.view',
-      intro: 'Your home page: the weekly dashboard for pre-sales, service delivery and SLA in one page. The ticket queues, charts and tiles of the service desk are on the **Service Desk Dashboard**, first in the Service Desk group of the menu.',
+      intro: 'Your home page: the weekly dashboard for pre-sales, service delivery and SLA in one page. The ticket queues, charts and tiles of the service desk are on the **Service Desk Dashboard**, first in the Service Desk group of the menu. On that dashboard each figure at the top opens exactly the tickets it counts (open, in progress, close to an SLA target, resolved in the last 7 days); SLA compliance opens the report *SLA and times by priority* for the last 30 days, and the tabs of *My Tickets* switch the table without leaving the page.',
       blocks: [
         { p: 'Each tile shows the figure for the chosen week and the change from the week before. You see the tiles for the areas your role may see: tickets, SLA, contracts, tenders, pipeline and projects.' },
         { list: [
@@ -593,6 +593,7 @@ function sections(user) {
           '**Role**: choose the main role from the list and press Save. The role you set is the role; the directory never changes it.',
           '**Additional roles** (under the role): tick any other roles the person also does, for example a service manager who also raises purchase orders, then Save. They may do what any of their roles allows. Platform administrator is always a main role. Every change is in the audit log.',
           '**Active**: untick to block someone. **Available**: untick when a person is away so tickets skip them.',
+          '**Locked** appears under Active when someone has been locked out by too many wrong passwords or two-step codes (the lock also ends by itself after a quarter of an hour). Press **Unlock** to let them try again at once; their password and two-step set-up are kept.',
           '**Reset password** gives a one-time password for a local account. The person must replace it at their first sign-in. For an Active Directory account the password is changed in Windows.',
           '**Security checks** at the top of Administration warn about weak settings: virus scanning off, the site not on HTTPS, e-mail senders trusted without confirmation, administrators without two-step verification, an access review that is due.',
           '**Reset** next to Two-step shows where someone has two-step verification on. Use it when a phone is lost: it switches it off, ends their sessions and is written to the audit log. Roles that must use two-step set it up again at the next sign-in.',

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.28.6 — Service Desk dashboard links
+- **The *My Tickets* tabs (Open, In Progress, Resolved) left the dashboard.** Since 1.28.0 moved the Service Desk dashboard to its own page, they still pointed at the home page, which is now the Operations Overview. They now switch the table on the Service Desk dashboard and keep it in view.
+- **Each figure at the top opens the tickets it counts.** *In Progress* opened every open ticket, *SLA At Risk* opened the breached tickets (the figure counts those close to a target), and *Resolved (7d)* opened every resolved ticket ever. The ticket list has three matching views: in progress, SLA at risk, resolved in the last 7 days.
+- **Unlocking an account on the Users page.** A person locked out by wrong passwords or codes shows a red *Locked* label in the Active column, with an *Unlock* button next to it. Unlocking keeps their password and two-step set-up, and is recorded in the audit log. Before, the only way was to reset their password or their two-step verification.
+- **SLA Compliance** (the figure and the card's *Details*) opened the SLA set-up page; it now opens the report *SLA and times by priority* for the last 30 days, the same period as the figure. A figure whose page the person may not open is shown without a link.
+
 ## 1.28.5 — two-step sign-in failed after upgrading ("Something went wrong", 500)
 - **Two-step secrets were encrypted again every time the worker started.** The start-up job that encrypts secrets saved by older versions only recognised the `v1:` format. Once `DATA_KEY` was set (the installer adds it since 1.28.1), secrets moved to `v2:`, and that job wrapped each one in another layer of encryption at every worker start. Entering the authenticator code then failed with a 500 ("Invalid base32" in the log).
 - The layers are now taken off when a code is checked, so affected people can sign in again with their existing authenticator app (nobody has to set it up again). The worker stores every secret back with a single layer when it starts, and a secret is never encrypted twice.

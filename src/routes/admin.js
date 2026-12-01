@@ -48,7 +48,11 @@ router.get('/admin/users', requireStaff, requirePerm('user.manage'), wrap(async 
   await usersPage(req, res);
 }));
 
-const userRows = async () => (await q(`select u.id, u.name, u.email, u.auth_source, u.kind, u.role, u.extra_roles, u.role_locked, u.active, u.available, u.totp_enabled, u.last_login_at, c.name as customer_name from users u left join customers c on c.id = u.customer_id order by u.kind, u.name`)).rows;
+// locked: locked for everyone (locked_until), or by too many wrong passwords or codes from one address in the lock-out window (1.28.6)
+const userRows = async () => (await q(`select u.id, u.name, u.email, u.auth_source, u.kind, u.role, u.extra_roles, u.role_locked, u.active, u.available, u.totp_enabled, u.last_login_at, c.name as customer_name,
+    (coalesce(u.locked_until > now(), false) or exists (select 1 from login_failures f where f.user_id = u.id and f.at > now() - ($1 || ' minutes')::interval
+       group by f.ip having count(*) >= $2)) as locked
+  from users u left join customers c on c.id = u.customer_id order by u.kind, u.name`, [String(config.lockoutMinutes), config.lockoutAttempts])).rows;
 
 router.post('/admin/users', requireStaff, requirePerm('user.manage'), wrap(async (req, res) => {
   const email = u.email(req.body.email); const name = u.str(req.body.name, 120);
@@ -95,6 +99,17 @@ router.post('/admin/users/:id(\\d+)/reset-password', requireStaff, requirePerm('
   await q(`delete from session where sess::jsonb ->> 'uid' = $1`, [String(id)]);
   await audit({ query: q }, req.user, 'password_reset', 'user', id, r.rows[0].email, r.rows[0].customer_id, req.ip);
   await usersPage(req, res, { newPassword: { email: r.rows[0].email, password: temp } });
+}));
+
+// Locked out by wrong passwords or codes (1.28.6): unlock without changing the password or two-step set-up.
+router.post('/admin/users/:id(\\d+)/unlock', requireStaff, requirePerm('user.manage'), wrap(async (req, res) => {
+  const id = u.id(req.params.id);
+  const r = await q('update users set failed_logins = 0, locked_until = null where id = $1 returning email, customer_id', [id]);
+  if (!r.rows[0]) throw new tickets.UserError('User not found.', 404);
+  await q('delete from login_failures where user_id = $1', [id]);
+  await audit({ query: q }, req.user, 'account_unlocked', 'user', id, r.rows[0].email, r.rows[0].customer_id, req.ip);
+  req.flash('success', `${r.rows[0].email} can sign in again.`);
+  res.redirect('/admin/users');
 }));
 
 // Two-step verification lost (phone lost, or the secret can no longer be read): the person enrols again at the next sign-in.

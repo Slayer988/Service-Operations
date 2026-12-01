@@ -2905,3 +2905,47 @@ test('1.28.2 links and buttons lead to the right places for every kind of user',
   }
   assert.deepEqual([...new Set(problems)], []);
 });
+
+test('1.28.6 the Service Desk dashboard tiles and My Tickets tabs open exactly what they count', async () => {
+  const m = new Client(); await m.login(ctx.manager.email);
+  const mkT = (subject) => mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject, requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  const prog = await mkT('Tile check in progress'); const done = await mkT('Tile check resolved'); const waiting = await mkT('Tile check open');
+  await q(`update tickets set status = 'in_progress', assignee_id = $2 where id = $1`, [prog.id, ctx.manager.id]);
+  await q(`update tickets set status = 'resolved', resolved_at = now(), assignee_id = $2 where id = $1`, [done.id, ctx.manager.id]);
+  await q(`update tickets set assignee_id = $2 where id = $1`, [waiting.id, ctx.manager.id]);
+
+  const r = await m.get('/service-desk'); assert.equal(r.status, 200);
+  for (const href of ['/tickets?view=open', '/tickets?view=in_progress', '/tickets?view=at_risk', '/tickets?view=resolved_7d', '/reports/sla_priority']) assert.ok(r.text.includes(`href="${href}"`), href);
+  assert.ok(!r.text.includes('href="/sla"'), 'the compliance figure opens the SLA report, not the SLA set-up page');
+  // the My Tickets tabs stay on this dashboard (they used to lead to the home page)
+  for (const tab of ['open', 'in_progress', 'resolved']) assert.ok(r.text.includes(`href="/service-desk?tab=${tab}#my-tickets"`), tab);
+  assert.ok(!/href="\/\?tab=/.test(r.text));
+  const tabProg = (await m.get('/service-desk?tab=in_progress')).text, tabRes = (await m.get('/service-desk?tab=resolved')).text;
+  assert.ok(tabProg.includes('Tile check in progress') && !tabProg.includes('Tile check resolved'));
+  assert.ok(tabRes.includes('Tile check resolved') && !tabRes.includes('Tile check in progress'));
+
+  // the lists behind the tiles
+  const list = async (v) => (await m.get(`/tickets?view=${v}`)).text;
+  const lp = await list('in_progress'); assert.ok(lp.includes(prog.ref) && !lp.includes(waiting.ref) && !lp.includes(done.ref));
+  assert.ok(lp.includes('In progress'), 'the list says what it shows');
+  const lr = await list('resolved_7d'); assert.ok(lr.includes(done.ref) && !lr.includes(prog.ref));
+  assert.equal((await m.get('/tickets?view=at_risk')).status, 200);
+  assert.equal((await m.get('/reports/sla_priority')).status, 200);
+});
+
+test('1.28.6 a locked account shows as Locked on the Users page and an administrator can unlock it', async () => {
+  const victim = await mkUser('locked286@t.local', 'Locked 286', 'staff', 'agent');
+  for (let i = 0; i < 6; i++) await q(`insert into login_failures (ip, user_id) values ('10.9.9.9', $1)`, [victim.id]);
+  await asAdmin(async (a) => {
+    let r = await a.get('/admin/users');
+    const row = r.text.split('<tr').find((x) => x.includes('locked286@t.local'));
+    assert.ok(row.includes('Locked') && row.includes(`/admin/users/${victim.id}/unlock`));
+    r = await a.post(`/admin/users/${victim.id}/unlock`, {}); assert.equal(r.status, 302);
+    assert.equal((await q('select count(*)::int as n from login_failures where user_id = $1', [victim.id])).rows[0].n, 0);
+    assert.ok((await q(`select 1 from audit_log where action = 'account_unlocked' and entity_id = $1`, [String(victim.id)])).rows.length);
+    const after = (await a.get('/admin/users')).text.split('<tr').find((x) => x.includes('locked286@t.local'));
+    assert.ok(!after.includes('/unlock'));
+  });
+  const agent = new Client(); await agent.login(ctx.agent.email);
+  assert.equal((await agent.post(`/admin/users/${victim.id}/unlock`, {})).status, 403, 'only people who manage users may unlock');
+});

@@ -1,7 +1,10 @@
 <%- include('../partials/header') %>
 <div class="head"><h1>Tickets</h1><% if (can('ticket.create_for_customer')) { %><a class="btn" href="/tickets/new">New ticket</a><% } %></div>
 <nav class="tabs">
-<% [['open','Open'],['mine','Assigned to me'],['unassigned','Unassigned'],['breached','SLA breached'],['closed','Resolved / closed'],['all','All']].forEach(function (v) { %>
+<% var tabs = [['open','Open'],['mine','Assigned to me'],['unassigned','Unassigned'],['breached','SLA breached'],['closed','Resolved / closed'],['all','All']];
+   var more = { in_progress: 'In progress', at_risk: 'SLA at risk', resolved_7d: 'Resolved in the last 7 days' };
+   if (more[view]) tabs.splice(1, 0, [view, more[view]]); /* opened from a dashboard tile: show what is listed */ %>
+<% tabs.forEach(function (v) { %>
 <a href="?view=<%= v[0] %><%= f.type ? '&type=' + f.type : '' %>" class="<%= view === v[0] ? 'on' : '' %>"><%= v[1] %></a><% }) %></nav>
 <form method="get" class="filters wide">
   <input type="hidden" name="view" value="<%= view %>">

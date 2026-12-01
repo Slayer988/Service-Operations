@@ -1,7 +1,7 @@
-<%# mine: { tab, counts, rows }, base: '/' or '/portal', ticketBase: '/tickets' or '/portal/tickets', withSla: bool %>
+<%# mine: { tab, counts, rows }, base: '/service-desk' or '/portal', anchor: optional '#id' to come back to the table, ticketBase: '/tickets' or '/portal/tickets', withSla: bool %>
 <nav class="tabs">
   <% [['open','Open'],['in_progress','In Progress'],['resolved','Resolved']].forEach(function (t) { %>
-  <a href="<%= base %>?tab=<%= t[0] %>" class="<%= mine.tab === t[0] ? 'on' : '' %>"><%= t[1] %> (<%= mine.counts[t[0]] %>)</a><% }) %>
+  <a href="<%= base %>?tab=<%= t[0] %><%= typeof anchor !== 'undefined' && anchor ? anchor : '' %>" class="<%= mine.tab === t[0] ? 'on' : '' %>"><%= t[1] %> (<%= mine.counts[t[0]] %>)</a><% }) %>
 </nav>
 <% if (mine.rows.length) { %>
 <table class="grid"><thead><tr><th>Ticket #</th><th>Title</th><th>Category</th><th>Priority</th><% if (withSla) { %><th>SLA Remaining</th><% } else { %><th>Updated</th><% } %><th>Status</th></tr></thead><tbody>
