@@ -1,0 +1,38 @@
+<%- include('../partials/header') %>
+<p><a href="/admin">← Administration</a></p>
+<div class="head"><h1>Roles and access</h1><span><a class="btn ghost" href="/admin/roles/matrix">Compare all roles</a> <a class="btn ghost" href="/admin/access-review">Access review</a></span></div>
+<p class="muted">What each role may do. Everyone has a main role and can have additional roles (on <a href="/admin/users">User management</a>); a person can do what any of their roles allows. The ticks start from the built-in defaults; changes apply at once and are written to the audit log.</p>
+<div class="rolelayout">
+<nav class="rolelist" aria-label="Roles">
+<% perms.STAFF_ROLES.forEach(function (r) { var c = counts[r] || { main: 0, extra: 0 }; var n = allChanges.filter(function (x) { return x.role === r; }).length; %>
+<a href="/admin/roles?role=<%= r %>" class="<%= r === role ? 'on' : '' %>"<%- r === role ? ' aria-current="page"' : '' %>><b><%= perms.ROLE_LABELS[r] %></b><small><%= c.main %> <%= c.main === 1 ? 'person' : 'people' %><%= c.extra ? ', +' + c.extra + ' additional' : '' %><%= n ? ' · ' + n + ' change' + (n === 1 ? '' : 's') : '' %></small></a>
+<% }) %>
+</nav>
+<section class="card roleperms">
+<h2><%= perms.ROLE_LABELS[role] %></h2>
+<p class="muted"><%= perms.ROLE_DESCRIPTIONS[role] %></p>
+<form method="post" action="/admin/roles/<%= role %>"><%- include('../partials/csrf') %>
+<% perms.MODULES.forEach(function (m) { %>
+<fieldset class="permset"><legend><%= m[1] %></legend>
+<% m[2].forEach(function (pp) { var p = pp[0]; var locked = (perms.LOCKED[role] || []).indexOf(p) >= 0; var adminOnly = perms.ADMIN_ONLY.indexOf(p) >= 0 && role !== 'platform_admin'; var ch = changed[p]; %>
+<label class="perm<%= ch ? (ch.granted ? ' added' : ' removed') : '' %>"><input type="checkbox" name="perm" value="<%= p %>" <%= has(p) ? 'checked' : '' %> <%= (locked || adminOnly || !canManage) ? 'disabled' : '' %>>
+<span><%= pp[1] %> <code><%= p %></code>
+<% if (ch) { %><small class="tag <%= ch.granted ? 'blue' : 'warn' %>"><%= ch.granted ? 'added' : 'removed' %> by <%= ch.changed_by_name || 'someone' %>, <%= fmt.date(ch.changed_at) %></small><% } %>
+<% if (locked) { %><small class="muted">always, for administrators</small><% } else if (adminOnly) { %><small class="muted">administrators only</small><% } else if (perms.SENSITIVE.indexOf(p) >= 0) { %><small class="muted">sensitive</small><% } %>
+<a class="who" href="/admin/roles/who?perm=<%= p %>">who</a></span></label>
+<% }) %>
+</fieldset>
+<% }) %>
+<% if (canManage) { %><p><button class="btn" type="submit" data-confirm="Save the permissions of <%= perms.ROLE_LABELS[role] %>? It applies at once to everyone with this role.">Save <%= perms.ROLE_LABELS[role] %></button></p><% } %>
+</form>
+<% if (canManage && Object.keys(changed).length) { %><form method="post" action="/admin/roles/<%= role %>/reset" data-confirm="Put <%= perms.ROLE_LABELS[role] %> back to the default permissions?"><%- include('../partials/csrf') %><button class="btn ghost" type="submit">Back to the defaults</button></form><% } %>
+<% if (!canManage) { %><p class="muted">You can read this page; only administrators change it.</p><% } %>
+</section>
+</div>
+<% if (allChanges.length) { %>
+<section class="card"><h2>Changes from the defaults</h2>
+<table class="grid"><thead><tr><th>Role</th><th>Permission</th><th>Change</th><th>By</th><th>When</th></tr></thead><tbody>
+<% allChanges.forEach(function (c) { %><tr><td><a href="/admin/roles?role=<%= c.role %>"><%= perms.ROLE_LABELS[c.role] %></a></td><td><%= perms.PERM_LABELS[c.perm] || c.perm %></td><td><span class="tag <%= c.granted ? 'blue' : 'warn' %>"><%= c.granted ? 'added' : 'removed' %></span></td><td><%= c.changed_by_name || '' %></td><td><%= fmt.dt(c.changed_at) %></td></tr><% }) %>
+</tbody></table></section>
+<% } %>
+<%- include('../partials/footer') %>

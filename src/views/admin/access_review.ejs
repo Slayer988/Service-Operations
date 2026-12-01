@@ -1,0 +1,37 @@
+<%- include('../partials/header') %>
+<p><a href="/admin">← Administration</a></p>
+<div class="head"><h1>Access review</h1><a class="btn ghost" href="/admin/roles">Roles and access</a></div>
+<% if (overdue) { %><p class="banner"><%= last ? 'The last access review was on ' + fmt.date(last.reviewed_at) + ', more than 90 days ago.' : 'No access review has been recorded yet.' %> Check who has access, fix what is flagged, then record the review below.</p><% } %>
+<div class="tiles lpotrack">
+  <a class="tile" href="?kind=staff"><b><%= summary.staff %></b><span class="tl">Active staff accounts</span><span><%= summary.admins %> administrator<%= summary.admins === 1 ? '' : 's' %></span></a>
+  <a class="tile" href="?kind=customer"><b><%= summary.customers %></b><span class="tl">Active customer accounts</span><span>portal users</span></a>
+  <a class="tile<%= summary.flagged ? ' alert' : '' %>" href="?kind=all&flagged=1"><b><%= summary.flagged %></b><span class="tl">Need a look</span><span>dormant, never used, two-step missing</span></a>
+  <a class="tile" href="?kind=staff"><b><%= summary.noMfaStaff %></b><span class="tl">Staff without two-step</span><span>verification</span></a>
+</div>
+<form method="get" class="filters wide">
+  <select name="kind" aria-label="Accounts"><% [['staff','Staff'],['customer','Customer portal'],['all','All accounts']].forEach(function (v) { %><option value="<%= v[0] %>" <%= f.kind === v[0] ? 'selected' : '' %>><%= v[1] %></option><% }) %></select>
+  <select name="role" aria-label="Role"><option value="">Any role</option><% perms.STAFF_ROLES.concat(perms.CUSTOMER_ROLES).forEach(function (r) { %><option value="<%= r %>" <%= f.role === r ? 'selected' : '' %>><%= perms.ROLE_LABELS[r] %></option><% }) %></select>
+  <label class="inline"><input type="checkbox" name="flagged" value="1" <%= f.flagged ? 'checked' : '' %>> Only those that need a look</label>
+  <button class="btn ghost" type="submit">Show</button></form>
+<% if (rows.length) { %>
+<table class="grid"><thead><tr><th>Name</th><th>Roles</th><th>Sign-in</th><th>Two-step</th><th>Last sign-in</th><th>Needs a look</th></tr></thead><tbody>
+<% rows.forEach(function (r) { %><tr class="<%= r.flags.length ? 'flagged' : '' %>"><td><%= r.name %><br><small class="muted"><%= r.email %><%= r.customer_name ? ' · ' + r.customer_name : '' %></small></td>
+<td><%= r.rolesText %></td><td><%= r.auth_source === 'ldap' ? 'Active Directory' : 'Local password' %></td><td><%= r.kind === 'staff' ? (r.totp_enabled ? 'on' : 'off') : (r.totp_enabled ? 'on' : '—') %></td>
+<td><%= r.last_login_at ? fmt.dt(r.last_login_at) : 'never' %></td>
+<td><% r.flags.forEach(function (fl) { %><span class="tag <%= fl[0] === 'admin_mfa' || fl[0] === 'mfa' ? 'bad' : 'warn' %>"><%= fl[1] %></span> <% }) %></td></tr><% }) %>
+</tbody></table>
+<% } else { %><p class="empty">No accounts match.</p><% } %>
+<p class="muted">Dormant: not signed in for <%= dormantDays %> days (Settings). Fix an account on <a href="/admin/users">User management</a>: untick Active, change or reduce the roles, or reset two-step verification. Download: <a href="?kind=<%= f.kind %>&role=<%= f.role %><%= f.flagged ? '&flagged=1' : '' %>&format=xlsx">Excel</a> · <a href="?kind=<%= f.kind %>&role=<%= f.role %><%= f.flagged ? '&flagged=1' : '' %>&format=pdf">PDF</a> · <a href="?kind=<%= f.kind %>&role=<%= f.role %><%= f.flagged ? '&flagged=1' : '' %>&format=csv">CSV</a></p>
+
+<section class="card" id="record"><h2>Record the review</h2>
+<p class="muted">When you have checked the list and fixed what needed fixing, record it. The list of all active accounts as it is now is kept with the record, for auditors.</p>
+<form method="post" action="/admin/access-review"><%- include('../partials/csrf') %>
+<p><label for="ar_note">What was checked and what was done</label><textarea id="ar_note" name="note" rows="3" maxlength="2000" required placeholder="e.g. Quarterly review. Disabled 2 leavers, removed Finance from J. Okello, asked 3 people to set up two-step verification."></textarea></p>
+<button class="btn" type="submit">Record the review</button></form></section>
+
+<section class="card"><h2>Past reviews</h2>
+<% if (past.length) { %><table class="grid"><thead><tr><th>When</th><th>By</th><th class="num">Accounts</th><th class="num">Needing a look</th><th>Note</th><th></th></tr></thead><tbody>
+<% past.forEach(function (p) { %><tr><td><%= fmt.dt(p.reviewed_at) %></td><td><%= p.reviewer_name %></td><td class="num"><%= p.accounts %></td><td class="num"><%= p.flagged %></td><td><%= p.note %></td><td><a href="/admin/access-review/<%= p.id %>?format=xlsx">List (Excel)</a></td></tr><% }) %>
+</tbody></table><% } else { %><p class="empty">None yet.</p><% } %>
+</section>
+<%- include('../partials/footer') %>

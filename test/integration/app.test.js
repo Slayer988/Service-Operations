@@ -14,6 +14,7 @@ const watch = require('../../src/services/watch');
 const engineers = require('../../src/services/engineers');
 const createApp = require('../../src/app');
 const config = require('../../src/config');
+const perms = require('../../src/lib/perms');
 
 const PW = 'Correct-horse-battery-9';
 const ctx = {};
@@ -715,9 +716,9 @@ test('at most five mailboxes, and each address only once', async () => {
 
 test('SLA and the Service Catalogue are reached from Administration, for everyone who may see them', async () => {
   const ag = new Client(); await ag.login(ctx.agent.email);
-  const side = /<aside class="sidebar">[\s\S]*?<\/aside>/.exec((await ag.get('/')).text)[0];
+  const side = /<aside class="sidebar">[\s\S]*?<\/aside>/.exec((await ag.get('/service-desk')).text)[0];
   for (const href of ['/sla', '/catalogue']) assert.ok(!side.includes(`href="${href}"`), `${href} is still in the left menu`);
-  assert.ok((await ag.get('/')).text.includes('href="/admin">Administration'), 'the user menu offers Administration');
+  assert.ok((await ag.get('/service-desk')).text.includes('href="/admin">Administration'), 'the user menu offers Administration');
   const hub = await ag.get('/admin');
   assert.equal(hub.status, 200);
   assert.ok(hub.text.includes('href="/sla"') && hub.text.includes('href="/catalogue"'));
@@ -736,7 +737,7 @@ const inDays = (n) => tzLib.dateToLocal(new Date(Date.now() + n * 86400000), app
 
 test('dashboards render for staff and customers, and the new service form is pre-filled', async () => {
   const m = new Client(); await m.login(ctx.manager.email);
-  let r = await m.get('/');
+  let r = await m.get('/service-desk');
   assert.equal(r.status, 200);
   for (const s of ['Ticket Trend', 'Tickets by Category', 'SLA Compliance', 'My Tickets', 'Service Operations (Ops)']) assert.ok(r.text.includes(s), `dashboard lacks "${s}"`);
   assert.equal((await m.get('/?tab=resolved')).status, 200);
@@ -758,7 +759,7 @@ async function asAdmin(fn) {
 
 test('administration: Settings, Users and Audit are not in the menu; the Administration page lists them for the administrator only; the old Directory page redirects to Users', async () => {
   await asAdmin(async (a) => {
-    const home = (await a.get('/')).text;
+    const home = (await a.get('/service-desk')).text;
     const side = /<aside class="sidebar">[\s\S]*?<\/aside>/.exec(home);
     assert.ok(side, 'the sidebar renders');
     for (const href of ['/admin/settings', '/admin/users', '/audit', '/mail', '/sla', '/catalogue']) assert.ok(!side[0].includes(`href="${href}"`), `${href} is still in the left menu`);
@@ -774,7 +775,7 @@ test('administration: Settings, Users and Audit are not in the menu; the Adminis
   assert.equal((await g.get('/admin/users')).status, 403);
   // the service manager reaches E-mail from Administration, not from the menu
   const gh = await g.get('/admin'); assert.ok(gh.text.includes('href="/mail"'));
-  assert.ok(!/<aside class="sidebar">[\s\S]*?<\/aside>/.exec((await g.get('/')).text)[0].includes('href="/mail"'));
+  assert.ok(!/<aside class="sidebar">[\s\S]*?<\/aside>/.exec((await g.get('/service-desk')).text)[0].includes('href="/mail"'));
   assert.equal((await g.get('/mail')).status, 200);
   const ag = new Client(); await ag.login(ctx.agent.email);
   assert.equal((await ag.get('/mail')).status, 403);
@@ -782,7 +783,7 @@ test('administration: Settings, Users and Audit are not in the menu; the Adminis
 
 test('themes: five, changed only with the switch next to the bell; bad values are refused', async () => {
   const m = new Client(); await m.login(ctx.manager.email);
-  let home = (await m.get('/')).text;
+  let home = (await m.get('/service-desk')).text;
   assert.ok(home.includes('<html lang="en" data-theme="default">'), 'Default until a person chooses');
   // the switch lists the five themes; the user menu and My account no longer offer any
   const sw = /<details class="pop themeswitch">[\s\S]*?<\/details>/.exec(home)[0];
@@ -796,14 +797,14 @@ test('themes: five, changed only with the switch next to the bell; bad values ar
   let r = await m.post('/account/theme', { theme: 'ocean', back: '/tickets?type=incident' });
   assert.equal(r.status, 302); assert.equal(r.location, '/tickets?type=incident');
   assert.equal((await q('select theme from users where id = $1', [ctx.manager.id])).rows[0].theme, 'ocean');
-  assert.ok((await m.get('/')).text.includes('data-theme="ocean"'));
+  assert.ok((await m.get('/service-desk')).text.includes('data-theme="ocean"'));
   assert.ok(Object.keys(m.jar).includes('itsm.theme'), 'remembered in the browser for the sign-in page');
   assert.ok((await new Client().get('/login')).text.includes('data-theme="default"'));        // another browser is unaffected
   assert.equal((await m.post('/account/theme', { theme: 'ocean', back: '//evil.example' })).location, '/');
   for (const bad of ['neon', 'violet', 'slate', 'DEFAULT', '', 'midnight']) { await m.post('/account/theme', { theme: bad }); assert.equal((await q('select theme from users where id = $1', [ctx.manager.id])).rows[0].theme, 'ocean', bad); }
   await assert.rejects(q(`update users set theme = 'violet' where id = $1`, [ctx.manager.id]), (e) => e.code === '23514');
   await assert.rejects(q(`update users set theme = 'midnight' where id = $1`, [ctx.manager.id]), (e) => e.code === '23514');
-  for (const t of ['ocean', 'auto', 'sunset', 'green', 'default']) { await m.post('/account/theme', { theme: t }); assert.ok((await m.get('/')).text.includes(`data-theme="${t}"`), t); }
+  for (const t of ['ocean', 'auto', 'sunset', 'green', 'default']) { await m.post('/account/theme', { theme: t }); assert.ok((await m.get('/service-desk')).text.includes(`data-theme="${t}"`), t); }
   const u = new Client(); await u.login(ctx.aUser.email);                                             // customers have the switch too
   assert.equal((await u.post('/account/theme', { theme: 'sunset' })).status, 302);
   assert.ok((await u.get('/portal')).text.includes('data-theme="sunset"'));
@@ -815,7 +816,7 @@ test('themes: five, changed only with the switch next to the bell; bad values ar
 
 test('the side menu collapses to icons (remembered), and error pages carry a coloured code', async () => {
   const m = new Client(); await m.login(ctx.manager.email);
-  const open = (await m.get('/')).text;
+  const open = (await m.get('/service-desk')).text;
   assert.ok(!open.includes('data-nav="collapsed"') && open.includes('data-nav-toggle') && open.includes('aria-expanded="true"'));
   assert.ok(/<a href="\/tickets\?view=mine"[^>]*title="My Requests"/.test(open), 'every menu link has a tooltip for icon-only mode');
   const r = await fetch(base + '/', { headers: { cookie: `${m.cookie()}; itsm.nav=collapsed` }, redirect: 'manual' });
@@ -926,8 +927,8 @@ test('contracts: the module is for permitted staff; register, review, amend, doc
   const x = await m.get('/contracts/reports/active?format=xlsx');
   assert.equal(x.status, 200);
   assert.ok((await m.get('/contracts/export?format=csv')).text.includes('Alpha managed network'));
-  const bo = await m.get('/business'); assert.equal(bo.status, 301); assert.equal(bo.location, '/operations');
-  assert.ok((await m.get('/operations')).text.includes('Operations Overview'));
+  const bo = await m.get('/business'); assert.equal(bo.status, 301); assert.equal(bo.location, '/');
+  assert.ok((await m.get('/')).text.includes('Operations Overview'));
 });
 
 test('tenders: 14 statuses, reviews before submission, reminders sent once, award closes the opportunity as won', async () => {
@@ -1007,7 +1008,7 @@ test('Service Delivery Engineer: sees only assigned opportunities, works on task
   const t2 = (await q(`select id from opp_tasks where opportunity_id = $1 and title = 'For the other'`, [o1])).rows[0].id;
   assert.ok((await q(`select 1 from notifications where kind = 'opportunity_task' and opportunity_id = $1 and recipient_email = $2`, [o1, 'sde@t.local'])).rows.length, 'the engineer is notified of the new task');
   const s = new Client(); await s.login(sde.email);
-  assert.equal((await s.get('/')).status, 302);                                                           // no ticket queue: goes to the business overview
+  assert.equal((await s.get('/')).status, 200); assert.equal((await s.get('/service-desk')).status, 302);   // no ticket queue: the Operations Overview is their home
   assert.equal((await s.get('/pipeline')).status, 302);
   const dash = await s.get('/pipeline/sde'); assert.equal(dash.status, 200); assert.ok(dash.text.includes('SDE visible')); assert.ok(!dash.text.includes('SDE hidden'));
   assert.equal((await s.get(`/pipeline/${o2}`)).status, 404);
@@ -1043,7 +1044,7 @@ test('projects: register, tasks and milestones, team, escalation; only managers 
   const m = new Client(); await m.login(ctx.manager.email);                                                // service manager: project.manage
   const eng = await mkUser('projeng@t.local', 'Project Engineer', 'staff', 'engineer');
   const out = await mkUser('projout@t.local', 'Outside Engineer', 'staff', 'engineer');
-  assert.ok((await m.get('/operations')).text.includes('Projects'));                                       // in the menu
+  assert.ok((await m.get('/')).text.includes('Projects'));                                       // in the menu
   assert.equal((await m.get('/projects')).status, 200);
   assert.equal((await m.post('/projects', { name: '', manager_id: String(ctx.manager.id) })).status, 400);
   assert.equal((await m.post('/projects', { name: 'Bad dates', manager_id: String(ctx.manager.id), start_date: '2026-12-01', end_date: '2026-11-01' })).status, 400);
@@ -1094,22 +1095,22 @@ test('projects: register, tasks and milestones, team, escalation; only managers 
 
 test('Operations Overview: the weekly dashboard, per-role tiles, highlights, escalated deals and non-chargeable tickets', async () => {
   const m = new Client(); await m.login(ctx.manager.email);
-  const bo = await m.get('/business'); assert.equal(bo.status, 301); assert.equal(bo.location, '/operations');
-  const page = await m.get('/operations'); assert.equal(page.status, 200);
+  const bo = await m.get('/business'); assert.equal(bo.status, 301); assert.equal(bo.location, '/');
+  const page = await m.get('/'); assert.equal(page.status, 200);
   for (const t of ['Operations Overview', 'Total Active Pre-Sales Deals', 'Pre-Sales Pipeline Value', 'Active Delivery Projects', 'Closed Pipeline', 'Active SLA Accounts', 'Avg SLA Compliance %', 'SLA Breaches This Week',
     'Open Support Tickets', 'Post-Sale Support Incidents (Non-SLA)', 'B2B Renewal Accounts', 'Non-Chargeable Incidents (Non-SLA)', 'Deals Requiring Escalation', 'Key Highlights This Week', 'Status Summary']) assert.ok(page.text.includes(t), t);
   assert.ok(!page.text.includes('Business Overview'));
   // other weeks, and nonsense
-  assert.equal((await m.get('/operations?week=2026-09-28')).status, 200);
-  assert.ok((await m.get('/operations?week=2026-09-28')).text.includes('Week 40'));
-  assert.equal((await m.get('/operations?week=not-a-date')).status, 200);
+  assert.equal((await m.get('/?week=2026-09-28')).status, 200);
+  assert.ok((await m.get('/?week=2026-09-28')).text.includes('Week 40'));
+  assert.equal((await m.get('/?week=not-a-date')).status, 200);
   // a deal is escalated by someone who may, and shows on the page; a won deal cannot be escalated
   const deal = (await q(`insert into opportunities (name, customer_id, stage, value, currency, owner_id) values ('Escalate me', $1, 'negotiation', 3000000, 'UGX', $2) returning id`, [ctx.A.c.id, ctx.manager.id])).rows[0].id;
   assert.equal((await m.post(`/pipeline/${deal}/escalation`, { escalate: '1', note: '' })).status, 400);
   assert.equal((await q('select escalated from opportunities where id = $1', [deal])).rows[0].escalated, false);
   assert.equal((await m.post(`/pipeline/${deal}/escalation`, { escalate: '1', note: 'Needs the MD to call the buyer' })).status, 302);
   assert.equal((await q('select escalated from opportunities where id = $1', [deal])).rows[0].escalated, true);
-  const after = (await m.get('/operations')).text;
+  const after = (await m.get('/')).text;
   assert.ok(after.includes('Needing leadership support') && after.includes('Escalate me') && after.includes('Needs the MD to call the buyer'));
   assert.equal((await m.post(`/pipeline/${deal}/stage`, { stage: 'won' })).status, 302);
   assert.equal((await q('select escalated from opportunities where id = $1', [deal])).rows[0].escalated, false, 'winning a deal clears its escalation');
@@ -1118,20 +1119,20 @@ test('Operations Overview: the weekly dashboard, per-role tiles, highlights, esc
   // highlights: only those who may manage the page write them, and only for a Monday
   const monday = '2026-10-26';
   assert.equal((await m.post('/operations/highlights', { week: monday, top_presales: 'Bank demo went well', major_delivery: 'Contract signed' })).status, 302);
-  assert.ok((await m.get(`/operations?week=${monday}`)).text.includes('Bank demo went well'));
+  assert.ok((await m.get(`/?week=${monday}`)).text.includes('Bank demo went well'));
   assert.equal((await m.post('/operations/highlights', { week: '2026-10-28', top_presales: 'Wrong day' })).status, 302);
   assert.equal((await q('select count(*)::int as n from weekly_highlights where week_start = $1', ['2026-10-28'])).rows[0].n, 0);
   const ag = new Client(); await ag.login(ctx.agent.email);
   assert.equal((await ag.post('/operations/highlights', { week: monday, top_presales: 'Agent edit' })).status, 403);
   // every role sees only the tiles for records it may see
-  const agentPage = (await ag.get('/operations')).text;
+  const agentPage = (await ag.get('/')).text;
   assert.ok(agentPage.includes('Open Support Tickets') && !agentPage.includes('Total Active Pre-Sales Deals') && !agentPage.includes('Active Delivery Projects') && !agentPage.includes('Pipeline Value'));
   const fin = await mkUser('fin-ops@t.local', 'Finance Ops', 'staff', 'finance');
   const f = new Client(); await f.login(fin.email);
-  const finPage = (await f.get('/operations')).text;
+  const finPage = (await f.get('/')).text;
   assert.ok(finPage.includes('B2B Renewal Accounts') && !finPage.includes('Open Support Tickets') && !finPage.includes('Pre-Sales Pipeline Value'));
   const cu = new Client(); await cu.login(ctx.aUser.email);
-  assert.notEqual((await cu.get('/operations')).status, 200);                                               // customers never see it
+  assert.notEqual((await cu.get('/')).status, 200);                                               // customers never see it
   // non-chargeable: staff mark a ticket, the change is recorded, customers cannot
   const tk = (await q(`select ref from tickets where customer_id = $1 and type = 'incident' limit 1`, [ctx.A.c.id])).rows[0];
   if (tk) {
@@ -1150,7 +1151,7 @@ test('User Manual: the ? icon opens it in a new tab; each person reads the secti
   assert.equal(anon.status, 302); assert.match(anon.location, /^\/login/);
 
   const ag = new Client(); await ag.login(ctx.agent.email);
-  const home = (await ag.get('/')).text;
+  const home = (await ag.get('/service-desk')).text;
   assert.match(home, /<a class="iconbtn"[^>]*href="\/manual"[^>]*target="_blank"[^>]*rel="noopener"/);
   const m = await ag.get('/manual');
   assert.equal(m.status, 200);
@@ -1182,7 +1183,7 @@ test('demo data: loads, every page works with it, signs in, and removal leaves t
   await assert.rejects(() => tx((db) => demoSvc.load(db)), /already loaded/);
 
   const m = new Client(); assert.equal((await m.login('manager@demo.invalid', demoSvc.DEMO_PASSWORD)).status, 302);
-  for (const page of ['/', '/tickets', '/customers', '/operations', '/projects', '/pipeline', '/tenders', '/contracts', '/reports', '/verification', '/kb']) assert.equal((await m.get(page)).status, 200, page);
+  for (const page of ['/', '/service-desk', '/tickets', '/customers', '/projects', '/pipeline', '/tenders', '/contracts', '/reports', '/verification', '/kb']) assert.equal((await m.get(page)).status, 200, page);
   // 1.22.0: every module has something in it
   for (const page of ['/suppliers', '/lpo', '/lpo?status=late', '/contracts/reports']) assert.equal((await m.get(page)).status, 200, page);
   const conId = (await q(`select contract_id from contract_reviews where comment = 'Add a clause for the annual price review.'`)).rows[0].contract_id;
@@ -2057,7 +2058,7 @@ test('1.22.0 company branding: logo upload, served to the sign-in page and the m
   await branding.setName({ query: q }, 'Acme Networks Uganda Ltd');
   const login = (await new Client().get('/login')).text;
   assert.ok(login.includes('class="signin-logo tint" src="/branding/logo?v=') && login.includes('id="logo-tint-default"') && login.includes('Acme Networks Uganda Ltd'), 'the sign-in page shows the logo and the company name');
-  const home = (await a.get('/')).text;
+  const home = (await a.get('/service-desk')).text;
   assert.ok(home.includes('class="logotile"') && /<title>[^<]*Acme Networks Uganda Ltd/.test(home), 'the menu and page titles carry the brand');
   // reports carry the logo and name
   const rep = await fetch(`${base}/suppliers/export?format=pdf&status=all`, { headers: { cookie: a.cookie() } });
@@ -2594,12 +2595,100 @@ test('1.27.0 invoices from contract instalments, an accepted quote and chargeabl
   assert.equal((await q('select status, quality, quality_note from purchase_orders where id = $1', [iss.id])).rows[0].quality, 3);
 
   // ---- menu groups: folded groups stay folded, unless the page open now is in them
-  const home = (await mgr.get('/')).text;
+  const home = (await mgr.get('/service-desk')).text;
   assert.ok(home.includes('data-navgroup="desk"') && home.includes('Service Desk') && home.includes('Customers &amp; Sales'));
-  const folded = await (await fetch(`${base}/`, { headers: { cookie: `${mgr.cookie()}; itsm.navg=desk.insight` } })).text();
+  const folded = await (await fetch(`${base}/projects`, { headers: { cookie: `${mgr.cookie()}; itsm.navg=desk.customers` } })).text();
   assert.match(folded, /navgroup folded" data-navgroup="desk"/);
-  const open = await (await fetch(`${base}/tickets`, { headers: { cookie: `${mgr.cookie()}; itsm.navg=desk.insight` } })).text();
+  const open = await (await fetch(`${base}/tickets`, { headers: { cookie: `${mgr.cookie()}; itsm.navg=desk.customers` } })).text();
   assert.doesNotMatch(open, /navgroup folded" data-navgroup="desk"/, 'the group of the page open now is unfolded');
-  assert.match(open, /navgroup folded" data-navgroup="insight"/);
+  assert.match(open, /navgroup folded" data-navgroup="customers"/);
   assert.ok((await fin.get('/reports')).text.includes('href="/invoices"'), 'finance has Invoices in the menu');
+});
+
+test('1.28.0 home page, additional roles, roles and access, access review, reports by ticket access', async () => {
+  const m = new Client(); await m.login(ctx.manager.email);
+  // the Operations Overview is the home page; the desk dashboard moved; old addresses lead home
+  let r = await m.get('/');
+  assert.equal(r.status, 200); assert.ok(r.text.includes('Operations Overview') && r.text.includes('href="/service-desk"'));
+  assert.ok((await m.get('/service-desk')).text.includes('Ticket Trend'));
+  r = await m.get('/operations?week=2026-09-28'); assert.equal(r.status, 301); assert.equal(r.location, '/?week=2026-09-28');
+
+  // reports follow ticket access
+  const finU = await mkUser('fin28@t.local', 'Fin 28', 'staff', 'finance');
+  const legalU = await mkUser('legal28@t.local', 'Legal 28', 'staff', 'legal');
+  const fin = new Client(); await fin.login(finU.email);
+  const legal = new Client(); await legal.login(legalU.email);
+  assert.equal((await fin.get('/reports')).status, 200);
+  assert.equal((await fin.get('/reports/sla_compliance')).status === 200, false, 'finance does not read ticket reports');
+  assert.equal((await fin.get('/reports/time_customers')).status, 200, 'but keeps the time report');
+  assert.equal((await legal.get('/reports')).status, 403);
+  assert.ok(!(await legal.get('/projects')).text.includes('href="/reports"'), 'and it is not in their menu');
+  const ag = new Client(); await ag.login(ctx.agent.email);
+  assert.equal((await ag.get('/reports/satisfaction_people')).status, 404, 'results per engineer are for managers');
+  assert.equal((await m.get('/reports/satisfaction_people')).status, 200);
+
+  await asAdmin(async (a) => {
+    // an additional role: the agent also does procurement
+    assert.notEqual((await ag.get('/lpo')).status, 200);
+    r = await a.post(`/admin/users/${ctx.agent.id}`, { role: 'agent', active: 'on', available: 'on', extra_form: '1', extra_roles: ['procurement', 'platform_admin', 'agent', 'nonsense'] });
+    assert.equal(r.status, 302);
+    assert.deepEqual((await q('select extra_roles from users where id = $1', [ctx.agent.id])).rows[0].extra_roles, ['procurement'], 'never administrator, never the main role, only real roles');
+    assert.equal((await ag.get('/lpo')).status, 200, 'applies at once');
+    assert.ok((await q(`select 1 from audit_log where action = 'user_updated' and detail like '%+ procurement%'`)).rows.length);
+    assert.ok((await a.get('/admin/users')).text.includes('+ Procurement officer'));
+
+    // roles and access: take a permission away from a role, it applies at once; administration cannot be handed out
+    r = await a.get('/admin/roles?role=agent'); assert.equal(r.status, 200);
+    assert.ok(r.text.includes('Publish service notices') && r.text.includes('administrators only'));
+    const agentPerms = Object.keys(perms.GRANTS).filter((p) => perms.GRANTS[p].includes('agent') && p !== 'notice.manage');
+    assert.equal((await ag.get('/notices/new')).status, 200);
+    r = await a.post('/admin/roles/agent', { perm: [...agentPerms, 'user.manage', 'settings.manage'] });
+    assert.equal(r.status, 302);
+    assert.notEqual((await ag.get('/notices/new')).status, 200, 'the agent can no longer publish notices');
+    assert.equal((await ag.get('/admin/users')).status, 403, 'and was not given administration');
+    const rows = (await q(`select perm, granted from role_permissions where role = 'agent' order by perm`)).rows;
+    assert.deepEqual(rows, [{ perm: 'notice.manage', granted: false }], 'only the difference from the defaults is stored');
+    assert.ok((await q(`select 1 from audit_log where action = 'role_permissions_changed' and entity_id = 'agent' and detail like '%removed: notice.manage%'`)).rows.length);
+    assert.ok((await a.get('/admin/roles')).text.includes('Changes from the defaults'));
+    // administrators keep administration
+    await a.post('/admin/roles/platform_admin', { perm: ['ticket.view'] });
+    assert.equal((await a.get('/admin/users')).status, 200);
+    assert.ok(perms.can({ kind: 'staff', role: 'platform_admin' }, 'audit.view'));
+    await a.post('/admin/roles/platform_admin/reset', {});
+    // the matrix, who can, the manual
+    r = await a.get('/admin/roles/matrix'); assert.equal(r.status, 200);
+    assert.match((await fetch(`${base}/admin/roles/matrix?format=xlsx`, { headers: { cookie: a.cookie() } })).headers.get('content-type'), /spreadsheetml/);
+    r = await a.get('/admin/roles/who?perm=lpo.manage');
+    assert.ok(r.text.includes(ctx.agent.email) && r.text.includes('Procurement officer (additional)'));
+    await a.post('/admin/roles/agent/reset', {});
+    assert.equal((await ag.get('/notices/new')).status, 200, 'back to the defaults');
+    assert.equal((await q(`select count(*)::int as n from role_permissions where role = 'agent'`)).rows[0].n, 0);
+
+    // access review: flags, export, record with a snapshot
+    await mkUser('never28@t.local', 'Never Signed In', 'staff', 'engineer');
+    await q(`update users set created_at = now() - interval '30 days' where email = 'never28@t.local'`);
+    await q(`update users set last_login_at = now() - interval '200 days' where email = 'legal28@t.local'`);
+    r = await a.get('/admin/access-review?kind=all&flagged=1');
+    assert.equal(r.status, 200);
+    assert.ok(r.text.includes('Never Signed In') && r.text.includes('Never signed in') && r.text.includes('Not signed in for 200 days'));
+    assert.ok((await a.get('/admin/access-review?kind=staff')).text.includes('Service desk agent (L1) + Procurement officer'), 'both roles are listed');
+    const x = await fetch(`${base}/admin/access-review?kind=all&format=xlsx`, { headers: { cookie: a.cookie() } });
+    assert.equal(x.status, 200);
+    assert.equal((await a.post('/admin/access-review', { note: '' })).status, 400, 'say what was done');
+    assert.equal((await a.post('/admin/access-review', { note: 'Quarterly review: legal28 to be disabled.' })).status, 302);
+    const rev = (await q('select * from access_reviews order by id desc limit 1')).rows[0];
+    assert.ok(rev.accounts > 5 && rev.flagged >= 2 && rev.snapshot.some((s) => s.email === 'never28@t.local'));
+    assert.equal((await fetch(`${base}/admin/access-review/${rev.id}?format=xlsx`, { headers: { cookie: a.cookie() } })).status, 200);
+    assert.ok((await a.get('/admin')).text.includes('/admin/access-review'));
+  });
+
+  // auditors read roles and reviews, change nothing; others see nothing
+  const audU = await mkUser('aud28@t.local', 'Aud 28', 'staff', 'auditor');
+  const aud = new Client(); await aud.login(audU.email);
+  assert.equal((await aud.get('/admin/roles')).status, 200);
+  assert.equal((await aud.get('/admin/access-review')).status, 200);
+  assert.equal((await aud.post('/admin/roles/agent', { perm: ['ticket.view'] })).status, 403);
+  assert.equal((await ag.get('/admin/roles')).status, 403);
+  assert.equal((await ag.get('/admin/access-review')).status, 403);
+  await q(`update users set extra_roles = '{}' where id = $1`, [ctx.agent.id]);
 });

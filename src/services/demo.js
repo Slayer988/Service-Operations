@@ -448,6 +448,8 @@ async function loadDeskTools(db, U, now) {
 async function loadInvoicing(db, U, now) {
   const INV = require('./invoices');
   const today = ymd(now);
+  // 1.28.0: an additional role. The contract manager also prepares tenders (bid manager), so sign in as contracts@ to see both.
+  await db.query(`update users set extra_roles = array['bid_manager'] where id = $1`, [U.contracts]);
   const fin = { id: U.finance, name: 'Kevin Lutaaya', email: `finance@${DEMO_DOMAIN}`, kind: 'staff', role: 'finance' };
   const custs = (await db.query(`select id, code from customers where code like 'DEMO%' order by id`)).rows;
   for (const [i, c] of custs.entries()) {

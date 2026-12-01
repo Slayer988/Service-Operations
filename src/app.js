@@ -204,6 +204,7 @@ function createApp() {
   app.use(require('./routes/notices'));
   app.use(require('./routes/desk'));
   app.use(require('./routes/invoices'));
+  app.use(require('./routes/access'));
   app.use(require('./routes/mail'));
   app.use(require('./routes/admin'));
   app.use(require('./routes/reports'));

@@ -20,10 +20,14 @@ const { requireStaff, requirePerm } = require('../middleware/auth');
 const router = express.Router();
 const money = (v, c) => `${c} ${Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
-router.get('/business', requireStaff, (req, res) => res.redirect(301, '/operations'));
+// The home page is the Operations Overview (1.28). Its old addresses lead there, keeping the chosen week.
+const qs = (req) => { const i = req.originalUrl.indexOf('?'); return i >= 0 ? req.originalUrl.slice(i) : ''; };
+router.get('/business', requireStaff, (req, res) => res.redirect(301, '/'));
+router.get('/operations', requireStaff, (req, res) => res.redirect(301, `/${qs(req)}`));
 
-router.get('/operations', requireStaff, requirePerm('operations.view'), wrap(async (req, res) => {
+router.get('/', requireStaff, wrap(async (req, res) => {
   const can = (p) => perms.can(req.user, p);
+  if (!can('operations.view')) return res.redirect(can('ticket.view') ? '/service-desk' : '/account');
   const cur = (await settings.get({ query: q }, 'default_currency', 'UGX')) || 'UGX';
   const expiringDays = Number(await settings.get({ query: q }, 'contract_expiring_days', 90)) || 90;
   const day = u.dateStr(String(req.query.week || '')) || undefined;
@@ -51,7 +55,7 @@ router.post('/operations/highlights', requireStaff, requirePerm('operations.mana
     if (!(err instanceof tickets.UserError)) throw err;
     req.flash('error', err.userMessage || err.message);
   }
-  res.redirect(`/operations?week=${week || ''}`);
+  res.redirect(`/?week=${week || ''}`);
 }));
 
 module.exports = router;

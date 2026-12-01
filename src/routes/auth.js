@@ -1,4 +1,5 @@
 'use strict';
+const perms = require('../lib/perms');
 const express = require('express');
 const { q } = require('../db');
 const config = require('../config');
@@ -229,7 +230,7 @@ router.post('/account/mfa/enable', requireLogin, wrap(async (req, res) => {
 
 router.post('/account/mfa/disable', requireLogin, wrap(async (req, res) => {
   const required = (await settings.get({ query: q }, 'mfa_required_roles', [])) || [];
-  if (required.includes(req.user.role)) { req.flash('error', 'Your role requires two-step verification, so it cannot be turned off.'); return res.redirect('/account'); }
+  if (perms.hasRole(req.user, required)) { req.flash('error', 'Your role requires two-step verification, so it cannot be turned off.'); return res.redirect('/account'); }
   const passwordOk = req.user.auth_source === 'ldap' || await password.verify(String(req.body.current || ''), req.user.password_hash);
   const step = totp.matchStep(twofactor.reveal(req.user.totp_secret), req.body.code);
   if (!passwordOk || step === null || !(await claimStep(req.user.id, step))) {

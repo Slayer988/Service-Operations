@@ -9,7 +9,7 @@ const router = express.Router();
 
 router.get('/manual', requireLogin, (req, res) => {
   const sections = manual.forUser(req.user);
-  res.render('manual', { title: 'User Manual', sections, inline: manual.inline, myRole: perms.ROLE_LABELS[req.user.role] || '', customer: req.user.kind === 'customer' });
+  res.render('manual', { title: 'User Manual', sections, inline: manual.inline, myRole: perms.rolesOf(req.user).map((r) => perms.ROLE_LABELS[r]).filter(Boolean).join(' + ') || '', customer: req.user.kind === 'customer' });
 });
 
 module.exports = router;

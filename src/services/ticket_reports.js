@@ -12,7 +12,7 @@ const CATEGORIES = [
   { id: 'volume', title: 'Ticket volume and trends', text: 'How much work arrives, through which channel, and for what.' },
   { id: 'sla', title: 'SLA and performance', text: 'Response and resolution against target, breaches and times taken.' },
   { id: 'customers', title: 'Customers and services', text: 'Demand per customer, per service and per requester.' },
-  { id: 'people', title: 'People and workload', text: 'Work and results per engineer.' },
+  { id: 'people', title: 'People and workload', text: 'Work and results per engineer.', perm: 'report.people' },
   { id: 'backlog', title: 'Backlog and ageing', text: 'What is open now, how old it is, and what is at risk.' },
   { id: 'quality', title: 'Resolution and satisfaction', text: 'How tickets were resolved and how customers rated them.' },
   { id: 'security', title: 'Security', text: 'Tickets in the Security queue.', perm: 'security.view' },
@@ -268,7 +268,7 @@ const REPORTS = {
   },
 
   satisfaction_people: {
-    category: 'quality', title: 'Satisfaction by engineer', description: 'Customer ratings per person who handled the ticket: how many, the average, and the unhappy ones to follow up.', period: true,
+    category: 'quality', title: 'Satisfaction by engineer', description: 'Customer ratings per person who handled the ticket: how many, the average, and the unhappy ones to follow up.', period: true, perm: 'report.people',
     async run(q, user, p) {
       const s = scope(user, p);
       const rows = num((await q(`select coalesce(a.name, '(nobody)') as person, count(t.satisfaction) as rated, round(avg(t.satisfaction)::numeric, 2) as rating,
@@ -280,7 +280,7 @@ const REPORTS = {
     },
   },
   time_customers: {
-    category: 'customers', title: 'Time spent per customer', description: 'Time logged on tickets in the period, per customer, chargeable and not: the basis for invoicing support time.', period: true,
+    category: 'customers', title: 'Time spent per customer', description: 'Time logged on tickets in the period, per customer, chargeable and not: the basis for invoicing support time.', period: true, perm: ['report.view', 'time.view_all'],
     async run(q, user, p) {
       const s = scope(user, p, { col: 'tt.work_date' });
       const rows = num((await q(`select coalesce(c.name, '(no customer)') as customer, count(distinct t.id) as tickets, round(sum(tt.minutes) / 60.0, 2) as hours,
@@ -306,7 +306,10 @@ const REPORTS = {
   },
 };
 
-const allowed = (user, r) => !r.perm || perms.can(user, r.perm);
+// A report needs report.view unless it names its own permission(s) (any one of them is enough). 1.28.0
+const allowed = (user, r) => [].concat(r.perm || 'report.view').some((p) => perms.can(user, p));
+/** May this person open the reports page at all? */
+const anyReport = (user) => Object.values(REPORTS).some((r) => allowed(user, r));
 
 /** Categories with the reports this person may run. */
 function catalogue(user) {
@@ -321,4 +324,4 @@ async function run(q, user, id, params) {
   return { id, title: r.title, category: r.category, period: r.period, ...out };
 }
 
-module.exports = { CATEGORIES, REPORTS, catalogue, run };
+module.exports = { CATEGORIES, REPORTS, catalogue, run, anyReport };

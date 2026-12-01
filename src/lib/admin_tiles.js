@@ -8,6 +8,8 @@ function tiles(user) {
   return [
     can('settings.manage') && { label: 'Settings', href: '/admin/settings', icon: 'settings', text: 'Business hours, SLA clocks, security, themes, currencies, contract and tender settings, reminders.' },
     can('user.manage') && { label: 'User management', href: '/admin/users', icon: 'user', text: 'Staff and customer accounts, roles, availability, password resets, and Active Directory (connect, import people, sign-in).' },
+    (can('user.manage') || can('audit.view')) && { label: 'Roles and access', href: '/admin/roles', icon: 'shield', text: can('user.manage') ? 'What each role may do: change it, compare roles, see who has a permission.' : 'What each role may do, and who has each permission (view).' },
+    (can('user.manage') || can('audit.view')) && { label: 'Access review', href: '/admin/access-review', icon: 'check', text: 'Every account with its roles, last sign-in and two-step verification; what needs a look; record the review.' },
     can('audit.view') && { label: 'Audit log', href: '/audit', icon: 'log', text: 'Who did what, when, and from where.' },
     can('mail.view') && { label: 'E-mail', href: '/mail', icon: 'mail', text: 'Shared mailboxes that turn e-mail into tickets, their health, and the outgoing mail log.' },
     can('customer.view') && { label: 'Service catalogue', href: '/catalogue', icon: 'grid', text: can('catalogue.manage') ? 'The services you offer: add, edit, retire.' : 'The services we offer (view).' },

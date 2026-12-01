@@ -42,7 +42,7 @@ function sections(user) {
         { tip: `After ${config.lockoutAttempts} wrong passwords in a row an account is locked for ${config.lockoutMinutes} minutes. You are signed out after ${config.sessionIdleMinutes} minutes without activity: a warning appears a minute before, and pressing a key, clicking or scrolling keeps you signed in.` },
         { h: 'Finding your way around' },
         { list: [
-          ...(staff ? ['**The menu on the left** lists only what your role may use, in groups: Service Desk, Service Management, Customers & Sales, Projects & Procurement, Insights. Press a group\'s heading to fold it away or open it again; the menu remembers this on that computer. A folded group shows the total of its counters next to the heading, and the group of the page you are on is always open.',
+          ...(staff ? ['**The menu on the left** lists only what your role may use, under the **Operations Overview** (your home page), in groups: Service Desk (with the Service Desk Dashboard and Reports), Service Management, Customers & Sales, Projects & Procurement. Press a group\'s heading to fold it away or open it again; the menu remembers this on that computer. A folded group shows the total of its counters next to the heading, and the group of the page you are on is always open.',
             'The button with three lines at the top makes the menu narrow (icons only). On a phone it opens and closes the menu.'] : ['**The menu on the left** lists only what your role may use. The button with three lines at the top folds it away.']),
           '**The search box** at the top finds tickets, requests and more.',
           '**The palette icon** changes the colours (see Colour themes). **The bell** shows what needs your attention. **The ? icon** opens this manual in a new tab.',
@@ -205,8 +205,9 @@ function sections(user) {
       ],
     },
     {
-      id: 'reports', title: 'Reports', who: 'staff', perm: 'report.view',
+      id: 'reports', title: 'Service Desk reports', who: 'staff', perm: 'report.view',
       blocks: [
+        { p: '**Reports** is in the Service Desk group of the menu. The reports are ticket data, so they are for those who see tickets. Reports per engineer (workload, satisfaction by engineer) are for managers, management and auditors. Finance sees the **Time spent per customer** report for invoicing.' },
         { p: '**Reports** opens a library of ticket reports in six groups: volume and trends, SLA and performance, customers and services, people and workload, backlog and ageing, resolution and satisfaction (plus Security for those who may see it).' },
         { steps: [
           'Open a report. Choose the period, and filter by customer, queue or priority when the report offers it.',
@@ -226,7 +227,7 @@ function sections(user) {
     },
     {
       id: 'operations', title: 'Operations Overview', who: 'staff', perm: 'operations.view',
-      intro: 'The weekly dashboard for leaders: pre-sales, service delivery and SLA in one page.',
+      intro: 'Your home page: the weekly dashboard for pre-sales, service delivery and SLA in one page. The ticket queues, charts and tiles of the service desk are on the **Service Desk Dashboard**, first in the Service Desk group of the menu.',
       blocks: [
         { p: 'Each tile shows the figure for the chosen week and the change from the week before. You see the tiles for the areas your role may see: tickets, SLA, contracts, tenders, pipeline and projects.' },
         { list: [
@@ -589,10 +590,24 @@ function sections(user) {
         { h: 'Users, roles and sign-in' },
         { list: [
           '**Add a staff member with a local password**: the page shows a one-time password once. Give it to the person; they should change it from My account.',
-          '**Role**: choose from the list and press Save. The role you set is the role; the directory never changes it.',
+          '**Role**: choose the main role from the list and press Save. The role you set is the role; the directory never changes it.',
+          '**Additional roles** (under the role): tick any other roles the person also does, for example a service manager who also raises purchase orders, then Save. They may do what any of their roles allows. Platform administrator is always a main role. Every change is in the audit log.',
           '**Active**: untick to block someone. **Available**: untick when a person is away so tickets skip them.',
           '**Reset password** gives a one-time password for a local account. The person must replace it at their first sign-in. For an Active Directory account the password is changed in Windows.',
           '**Reset** next to Two-step shows where someone has two-step verification on. Use it when a phone is lost: it switches it off, ends their sessions and is written to the audit log. Roles that must use two-step set it up again at the next sign-in.',
+        ] },
+        { h: 'Roles and access' },
+        { list: [
+          '**Administration, Roles and access** shows what each role may do, by module, in plain words. Choose a role, tick or untick permissions and press Save: it applies at once to everyone with that role (as a main or an additional role) and is written to the audit log. Changed permissions are marked with who changed them and when.',
+          'The ticks start from the built-in defaults. **Back to the defaults** undoes the changes for a role. **Compare all roles** shows every role against every permission (download it as Excel or PDF), and **who** next to a permission lists the people who have it and through which role.',
+          'Administration (users and access, settings, e-mail) is always kept for platform administrators: it cannot be given to another role or taken from administrators, so nobody can be locked out. Auditors can read these pages but not change them.',
+        ] },
+        { h: 'Access review' },
+        { steps: [
+          'Open **Administration, Access review** (every quarter is a good habit; the page reminds you after 90 days).',
+          'Look at the accounts that **need a look**: never signed in, not signed in for a long time (the number of days is in Settings), a role that requires two-step verification without it, administrators without two-step verification, many additional roles, users of a suspended customer.',
+          'Fix them on **User management**: untick Active for leavers, reduce roles, reset two-step verification. Download the list as Excel or PDF if someone else checks it.',
+          'Write what was checked and done, and press **Record the review**. The list of all active accounts as it was is kept with the record, and can be downloaded later as evidence for auditors.',
         ] },
         { h: 'Active Directory (on the Users page)' },
         { p: 'Active Directory only does two things here: it lets you **import people** and it checks their password when they sign in. Roles are always chosen in this application.' },
@@ -630,15 +645,14 @@ function sections(user) {
     },
     {
       id: 'roles', title: 'Who can do what', who: 'staff',
-      intro: 'This table is generated from the live permission settings. Ask an administrator if you need a different role.',
-      blocks: [{ access: [
-        ['ticket.view', 'See tickets'], ['ticket.work', 'Reply to, update and resolve tickets'], ['ticket.create_for_customer', 'Raise a ticket for a customer'], ['ticket.assign', 'Assign tickets'], ['ticket.verify', 'Verify e-mail tickets'],
-        ['ticket.sla_note', 'Record SLA breach causes'], ['report.view', 'Reports'], ['customer.view', 'See customers and services'], ['customer.manage', 'Create and change customers'], ['catalogue.manage', 'Change the service catalogue'],
-        ['sla.configure', 'Change SLA policies'], ['contract.view', 'See contracts'], ['contract.manage', 'Create and change contracts'], ['contract.finance', 'See contract financials'], ['tender.view', 'See tenders'], ['tender.manage', 'Create and move tenders'],
-        ['tender.contribute', 'Work on a tender'], ['pipeline.view', 'See the pipeline'], ['pipeline.manage', 'Create and change deals'], ['pipeline.escalate', 'Escalate a deal'], ['quote.view', 'See quotes'], ['quote.manage', 'Create and send quotes'], ['supplier.view', 'See suppliers and contractors'], ['supplier.manage', 'Register suppliers, upload their documents, put them on projects and tenders'], ['lpo.view', 'See purchase orders (LPOs)'], ['lpo.manage', 'Raise and issue purchase orders (LPOs)'], ['project.view', 'See projects'], ['project.manage', 'Create and change projects'],
-        ['project.contribute', 'Update tasks of own projects'], ['operations.view', 'Operations Overview'], ['operations.manage', 'Write the weekly highlights'], ['mail.view', 'See the e-mail page'], ['mail.manage', 'Change mailboxes'], ['kb.view', 'Read the Knowledge Base'], ['kb.write', 'Write and edit articles'], ['kb.publish', 'Publish and archive articles'],
-        ['user.manage', 'Manage users and Active Directory'], ['settings.manage', 'Change settings'], ['audit.view', 'See the audit log'],
-      ] }],
+      intro: 'This table is generated from the live permission settings, including any changes an administrator made. Ask an administrator if you need a different or an additional role.',
+      blocks: [
+        { list: [
+          'Everyone has a main role, and can be given **additional roles** (for example a service manager who also raises purchase orders). You can do what any of your roles allows.',
+          'Administration (users and access, settings, e-mail) always stays with platform administrators.',
+        ] },
+        { access: 'all' },
+      ],
     },
     {
       id: 'demo', title: 'Demo data: trying the system', who: 'staff',
@@ -686,14 +700,14 @@ function forUser(user) {
     if (s.who === 'staff' && customer) continue;
     if (s.perm && !perms.can(user, s.perm)) continue;
     if (s.role && (!user || user.role !== s.role)) continue;
-    out.push({ ...s, blocks: s.blocks.map((b) => (b.access ? { access: accessRows(b.access) } : b)) });
+    out.push({ ...s, blocks: s.blocks.map((b) => (b.access ? { access: accessRows(b.access === 'all' ? perms.MODULES.flatMap(([, , list]) => list) : b.access, user) } : b)) });
   }
   return out;
 }
 
 /** [{ what, perm, roles: [labels] }] for the "who can do what" table. */
-function accessRows(list) {
-  return list.map(([perm, what]) => ({ what, perm, roles: (perms.GRANTS[perm] || []).map((r) => perms.ROLE_LABELS[r]).filter(Boolean) }));
+function accessRows(list, user) {
+  return list.map(([perm, what]) => ({ what, perm, roles: perms.rolesFor(perm).map((r) => perms.ROLE_LABELS[r]).filter(Boolean), mine: !!user && perms.can(user, perm) }));
 }
 
 module.exports = { sections, forUser, accessRows, inline, esc };

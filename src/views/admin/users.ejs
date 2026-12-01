@@ -48,14 +48,18 @@
 <table class="grid"><thead><tr><th>Name</th><th>Email</th><th>Type</th><th>Sign-in</th><th>Role</th><th>Active</th><th>Available</th><th>MFA</th><th>Last sign-in</th><th></th></tr></thead><tbody>
 <% rows.forEach(function (r) { %><tr>
 <td><%= r.name %></td><td><%= r.email %></td><td><%= r.kind === 'customer' ? r.customer_name : 'Staff' %></td><td><%= r.auth_source === 'ldap' ? 'Active Directory' : 'Local password' %></td>
-<td><% if (r.kind === 'staff') { %><select name="role" form="uf<%= r.id %>"><% staffRoles.forEach(function (x) { %><option value="<%= x %>" <%= r.role === x ? 'selected' : '' %>><%= roleLabels[x] %></option><% }) %></select><% } else { %><%= roleLabels[r.role] %><% } %></td>
+<td><% if (r.kind === 'staff') { var ex = r.extra_roles || []; %><select name="role" form="uf<%= r.id %>" aria-label="Main role"><% staffRoles.forEach(function (x) { %><option value="<%= x %>" <%= r.role === x ? 'selected' : '' %>><%= roleLabels[x] %></option><% }) %></select>
+<input type="hidden" name="extra_form" value="1" form="uf<%= r.id %>">
+<details class="extra"><summary><%= ex.length ? '+ ' + ex.map(function (x) { return roleLabels[x]; }).join(', ') : 'Additional roles' %></summary><div class="boxes">
+<% staffRoles.filter(function (x) { return x !== 'platform_admin'; }).forEach(function (x) { %><label><input type="checkbox" name="extra_roles" value="<%= x %>" form="uf<%= r.id %>" <%= ex.indexOf(x) >= 0 ? 'checked' : '' %>> <%= roleLabels[x] %></label><% }) %>
+<small class="muted">Also gets what these roles may do. Press Save.</small></div></details><% } else { %><%= roleLabels[r.role] %><% } %></td>
 <td><input type="checkbox" name="active" form="uf<%= r.id %>" <%= r.active ? 'checked' : '' %>></td>
 <td><% if (r.kind === 'staff') { %><input type="checkbox" name="available" form="uf<%= r.id %>" <%= r.available ? 'checked' : '' %>><% } else { %>—<% } %></td>
 <td><%= r.totp_enabled ? 'on' : 'off' %><% if (r.totp_enabled) { %><form method="post" action="/admin/users/<%= r.id %>/reset-mfa" data-confirm="Switch off two-step verification for this person? Use this when their phone is lost."><%- include('../partials/csrf') %><button class="link" type="submit">Reset</button></form><% } %></td><td><%= fmt.dt(r.last_login_at) %></td>
 <td><form id="uf<%= r.id %>" method="post" action="/admin/users/<%= r.id %>"><%- include('../partials/csrf') %><% if (r.kind === 'customer') { %><input type="hidden" name="available" value="on"><% } %><button class="btn ghost" type="submit">Save</button></form>
 <% if (r.auth_source !== 'ldap') { %><form method="post" action="/admin/users/<%= r.id %>/reset-password" data-confirm="Reset this password and sign the person out?"><%- include('../partials/csrf') %><button class="link" type="submit">Reset password</button></form><% } %></td></tr><% }) %>
 </tbody></table>
-<p class="muted"><b>Roles:</b> the role you choose here is the role. Active Directory only proves who someone is; it never changes their role. Untick "Active" to block someone (the directory never turns them back on).</p>
+<p class="muted"><b>Roles:</b> each person has a main role and can have additional roles; they may do what any of them allows. What each role may do is on <a href="/admin/roles">Roles and access</a>; check who has access on <a href="/admin/access-review">Access review</a>. The role you choose here is the role. Active Directory only proves who someone is; it never changes their role. Untick "Active" to block someone (the directory never turns them back on).</p>
 <p class="muted">"Available" = on duty. An unavailable or inactive execution engineer is skipped and the backup is used.</p>
 <section class="card"><h2>Add a staff member with a local password</h2>
 <form method="post" action="/admin/users"><%- include('../partials/csrf') %>

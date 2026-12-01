@@ -9,7 +9,7 @@ const active = (g) => flat(g).filter((i) => i.on).map((i) => i.label);
 
 test('platform admin sees every module; links are never dead', () => {
   const g = nav.build({ kind: 'staff', role: 'platform_admin' }, { path: '/', query: {} }, { verification: 3 });
-  for (const l of ['Dashboard', 'Incidents', 'Knowledge Base', 'Operations Overview', 'Projects', 'Contracts', 'Tender Management', 'Pipeline Tracker']) assert.ok(labels(g).includes(l), l);
+  for (const l of ['Service Desk Dashboard', 'Reports', 'Incidents', 'Knowledge Base', 'Operations Overview', 'Projects', 'Contracts', 'Tender Management', 'Pipeline Tracker']) assert.ok(labels(g).includes(l), l);
   // Settings, Users, Directory and Audit live on the Administration page, not in the menu
   assert.ok(!labels(g).includes('Business Overview'));
   for (const l of ['Settings', 'Directory', 'Audit', 'Users', 'E-mail', 'Mailboxes', 'SLA', 'Service Catalogue']) assert.ok(!labels(g).includes(l), l);
@@ -33,7 +33,7 @@ test('roles only see what they may use', () => {
 test('exactly one place is highlighted', () => {
   const u = { kind: 'staff', role: 'platform_admin' };
   const cases = [
-    ['/', {}, 'Dashboard'], ['/tickets', {}, 'All Tickets'], ['/tickets', { view: 'mine' }, 'My Requests'], ['/tickets', { type: 'incident' }, 'Incidents'],
+    ['/', {}, 'Operations Overview'], ['/service-desk', {}, 'Service Desk Dashboard'], ['/reports/sla', {}, 'Reports'], ['/tickets', {}, 'All Tickets'], ['/tickets', { view: 'mine' }, 'My Requests'], ['/tickets', { type: 'incident' }, 'Incidents'],
     ['/tickets', { type: 'request' }, 'Service Requests'], ['/tickets/new', {}, 'Submit Request'], ['/tickets/INC-000012', {}, 'All Tickets'], ['/customers/4', {}, 'Customers'],
     ['/services/9', {}, 'Customers'], ['/contracts/3', {}, 'Contracts'], ['/tenders/new', {}, 'Tender Management'], ['/pipeline', {}, 'Pipeline Tracker'], ['/operations', {}, 'Operations Overview'], ['/projects/4', {}, 'Projects'],
   ];
@@ -51,18 +51,30 @@ test('customer portal menu', () => {
 test('1.27.0 the menu is grouped; folded groups come from the cookie, but the open page keeps its group unfolded', () => {
   const nav = require('../../src/lib/nav');
   const fin = { kind: 'staff', role: 'finance' };
-  const g = nav.build(fin, { path: '/reports', query: {}, folded: ['customers', 'insight'] }, {});
+  const g = nav.build(fin, { path: '/reports', query: {}, folded: ['customers', 'desk'] }, {});
   const titles = g.map((x) => x.title);
   assert.equal(titles[0], '', 'the Dashboard has no heading');
   assert.ok(titles.includes('Customers & Sales'));
   const cs = g.find((x) => x.id === 'customers');
   assert.ok(cs.some((it) => it.href === '/invoices'), 'finance sees Invoices');
   assert.equal(cs.open, false, 'folded by the person');
-  assert.equal(g.find((x) => x.id === 'insight').open, true, 'Reports is open now, so its group is unfolded');
+  assert.equal(g.find((x) => x.id === 'desk').open, true, 'Reports is open now, so its group (Service Desk) is unfolded');
   assert.ok(g.every((x) => x.length > 0), 'empty groups are left out');
   assert.deepEqual(nav.foldedFrom('a=1; itsm.navg=desk.itsm; b=2'), ['desk', 'itsm']);
   assert.deepEqual(nav.foldedFrom('itsm.navg=<script>'), []);
   assert.deepEqual(nav.foldedFrom(''), []);
   const eng = nav.build({ kind: 'staff', role: 'engineer' }, { path: '/', query: {} }, {});
   assert.ok(!eng.flat().some((it) => it.href === '/invoices'), 'engineers do not');
+});
+
+test('1.28.0 the Operations Overview is the home page; the Service Desk dashboard and Reports are in the Service Desk group', () => {
+  const g = nav.build({ kind: 'staff', role: 'agent' }, { path: '/', query: {} }, {});
+  assert.deepEqual(g[0].map((i) => [i.label, i.href]), [['Operations Overview', '/']]);
+  const desk = g.find((x) => x.id === 'desk');
+  assert.equal(desk[0].label, 'Service Desk Dashboard'); assert.equal(desk[0].href, '/service-desk');
+  assert.ok(desk.some((i) => i.label === 'Reports'));
+  assert.ok(!g.some((x) => x.id === 'insight'), 'no Insights group any more');
+  const fin = nav.build({ kind: 'staff', role: 'finance' }, { path: '/', query: {} }, {});
+  assert.ok(!fin.flat().some((i) => i.href === '/service-desk'), 'no ticket queue, no desk dashboard');
+  assert.ok(fin.flat().some((i) => i.href === '/reports'), 'reports still there');
 });

@@ -6,11 +6,12 @@ const audit = require('../lib/audit');
 const reporting = require('../lib/reporting');
 const u = require('../lib/util');
 const R = require('../services/ticket_reports');
-const { requireStaff, requirePerm } = require('../middleware/auth');
+const { requireStaff } = require('../middleware/auth');
 const { wrap } = require('./util');
 const router = express.Router();
 
-const view = [requireStaff, requirePerm('report.view')];
+// Service Desk reports: for those who see tickets; finance reaches the time report through time.view_all (1.28.0)
+const view = [requireStaff, (req, res, next) => (R.anyReport(req.user) ? next() : res.status(403).render('error', { title: 'Not allowed', message: 'Your role does not include the Service Desk reports.' }))];
 const config = require('../config');
 const today = () => u.localDay(config.timezone);   // the date where the people are, not in UTC
 

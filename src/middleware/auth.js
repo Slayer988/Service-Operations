@@ -17,6 +17,7 @@ async function mfaRoles() {
 async function loadUser(req, res, next) {
   try {
     req.user = null;
+    await perms.refresh({ query: q });                    // the administrator's changes to what roles may do
     const uid = req.session && req.session.uid;
     if (uid) {
       const r = await q(
@@ -57,7 +58,7 @@ async function enforceMfaEnrolment(req, res, next) {
   try {
     if (!req.user || req.user.totp_enabled) return next();
     if (req.path.startsWith('/account') || req.path === '/logout' || req.path === '/manual' || req.path.startsWith('/session/')) return next();
-    if ((await mfaRoles()).includes(req.user.role)) return res.redirect('/account/mfa');
+    if (perms.hasRole(req.user, await mfaRoles())) return res.redirect('/account/mfa');
     return next();
   } catch (err) { return next(err); }
 }

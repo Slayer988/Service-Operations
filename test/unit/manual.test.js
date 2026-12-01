@@ -37,11 +37,20 @@ test('manual: staff see the modules their role may use, matching the permission 
 
 test('manual: the access table is generated from the permission table', () => {
   const roles = manual.forUser(staff('agent')).find((s) => s.id === 'roles');
-  const t = roles.blocks[0].access;
-  assert.ok(t.length > 20);
+  const t = roles.blocks.find((b) => b.access).access;
+  assert.equal(t.length, Object.keys(perms.GRANTS).length, 'every permission is listed (1.28.0)');
   const row = t.find((r) => r.perm === 'user.manage');
   assert.deepEqual(row.roles, [perms.ROLE_LABELS.platform_admin]);
   for (const r of t) { assert.ok(r.roles.length > 0, r.perm); assert.deepEqual(r.roles, perms.GRANTS[r.perm].map((x) => perms.ROLE_LABELS[x])); }
+  assert.equal(t.find((r) => r.perm === 'ticket.work').mine, true, 'an agent works tickets');
+  assert.equal(t.find((r) => r.perm === 'user.manage').mine, false);
+  // the live settings: an administrator's change shows in the manual
+  perms.setOverrides([{ role: 'agent', perm: 'notice.manage', granted: false }]);
+  try {
+    const t2 = manual.forUser(staff('agent')).find((s) => s.id === 'roles').blocks.find((b) => b.access).access;
+    assert.equal(t2.find((r) => r.perm === 'notice.manage').mine, false);
+    assert.ok(!t2.find((r) => r.perm === 'notice.manage').roles.includes(perms.ROLE_LABELS.agent));
+  } finally { perms.setOverrides([]); }
 });
 
 test('manual: sections are well formed and each id is unique', () => {

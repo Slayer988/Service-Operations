@@ -250,7 +250,7 @@ async function runSchedule(db, now = new Date(), timezone = config.timezone) {
   const cfg = await listSettings(db);
   const rows = (await db.query(
     `select t.*, (select count(*)::int from tender_tasks k where k.tender_id = t.id and k.done_at is null) as open_tasks from tenders t where t.status = any($1)`, [PRE_SUBMISSION])).rows;
-  const supervisors = (await db.query(`select id, email, name, kind, role from users where kind = 'staff' and active and role in ('service_manager','platform_admin','bid_manager')`)).rows;
+  const supervisors = (await db.query(`select id, email, name, kind, role from users where kind = 'staff' and active and (role in ('service_manager','platform_admin','bid_manager') or extra_roles && array['service_manager','platform_admin','bid_manager']::text[])`)).rows;
   let sent = 0;
   for (const t of rows) {
     const people = new Map();

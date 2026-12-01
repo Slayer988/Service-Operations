@@ -97,7 +97,8 @@ function required(r, entity, d) {
   return out;
 }
 
-const canDecide = (user, roles) => user && user.kind === 'staff' && (user.role === 'platform_admin' || (roles || []).includes(user.role));
+// any of the person's roles counts (1.28: a person can hold more than one role)
+const canDecide = (user, roles) => user && user.kind === 'staff' && perms.hasRole(user, ['platform_admin', ...(roles || [])]);
 
 /** Where the item stands: { needed: [{ level, roles, reasons, record }], complete, next, pending, rejected } */
 async function state(db, entity, d, r = null) {
@@ -210,9 +211,9 @@ async function waitingFor(db, user) {
 /** Is this person an approver under the current rules (for the menu)? */
 async function isApprover(db, user) {
   if (!user || user.kind !== 'staff') return false;
-  if (user.role === 'platform_admin') return true;
+  if (perms.hasRole(user, ['platform_admin'])) return true;
   const r = await rules(db);
-  return [...r.quote.roles, ...r.lpo.roles, ...r.lpo.l2Roles].includes(user.role);
+  return perms.hasRole(user, [...r.quote.roles, ...r.lpo.roles, ...r.lpo.l2Roles]);
 }
 
 module.exports = { DONE_VERB, DEFAULTS, KEYS, APPROVER_ROLES, STATUS_LABELS, ENTITY_LABEL, parseLimits, formatLimits, rules, required, state, load, request, decide, withdraw, assertApproved, waitingFor, isApprover, canDecide };

@@ -30,9 +30,11 @@ function build(user, ctx, counts = {}) {
   const req = onList && query.type === 'request' && !mine;
   const sections = [
     ['home', '', [
-      { label: 'Dashboard', href: '/', icon: 'home', on: path === '/' },
+      can('operations.view') ? { label: 'Operations Overview', href: '/', icon: 'pulse', on: path === '/' || starts('/operations', '/business') }
+        : can('ticket.view') && { label: 'Dashboard', href: '/service-desk', icon: 'home', on: path === '/service-desk' },
     ]],
     ['desk', 'Service Desk', [
+      can('ticket.view') && can('operations.view') && { label: 'Service Desk Dashboard', href: '/service-desk', icon: 'home', on: path === '/service-desk' },
       can('ticket.view') && { label: 'My Requests', href: '/tickets?view=mine', icon: 'doc', on: mine },
       can('ticket.create_for_customer') && { label: 'Submit Request', href: '/tickets/new', icon: 'plus', on: path === '/tickets/new' },
       can('ticket.verify') && { label: 'Verification', href: '/verification', icon: 'check', on: path === '/verification', badge: counts.verification || 0 },
@@ -42,6 +44,7 @@ function build(user, ctx, counts = {}) {
       can('ticket.view') && { label: 'Service Notices', href: '/notices', icon: 'bell', on: starts('/notices'), badge: counts.incidents || 0 },
       can('ticket.work') && { label: 'Timesheet', href: '/time', icon: 'clock', on: starts('/time') },
       can('ticket.work') && { label: 'Reply Templates', href: '/templates', icon: 'file', on: starts('/templates') },
+      (can('report.view') || can('time.view_all')) && { label: 'Reports', href: '/reports', icon: 'chart', on: starts('/reports') },
     ]],
     ['itsm', 'Service Management', [
       can('problem.view') && { label: 'Problems', href: '/problems', icon: 'search', on: starts('/problems') },
@@ -63,10 +66,6 @@ function build(user, ctx, counts = {}) {
       (can('supplier.view') || can('lpo.view')) && { label: 'Suppliers & Contractors', href: can('supplier.view') ? '/suppliers' : '/lpo', icon: 'users', on: starts('/suppliers', '/lpo') },
       // approvers, and those who ask for approval (counts.approvals: what is waiting for this person)
       (counts.approver || can('quote.manage') || can('lpo.manage')) && { label: 'Approvals', href: '/approvals', icon: 'check', on: starts('/approvals'), badge: counts.approvals || 0 },
-    ]],
-    ['insight', 'Insights', [
-      can('operations.view') && { label: 'Operations Overview', href: '/operations', icon: 'pulse', on: starts('/operations', '/business') },
-      { label: 'Reports', href: '/reports', icon: 'chart', on: starts('/reports') },
     ]],
   ];
   // A group is an array of items with an id and a title. Folded groups (ids in ctx.folded, from a cookie) stay folded

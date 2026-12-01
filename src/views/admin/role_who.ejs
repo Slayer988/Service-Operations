@@ -1,0 +1,10 @@
+<%- include('../partials/header') %>
+<p><a href="/admin/roles">← Roles and access</a></p>
+<h1>Who can: <%= perms.PERM_LABELS[perm] %></h1>
+<form method="get" class="filters wide"><select name="perm" aria-label="Permission"><% perms.MODULES.forEach(function (m) { %><optgroup label="<%= m[1] %>"><% m[2].forEach(function (pp) { %><option value="<%= pp[0] %>" <%= pp[0] === perm ? 'selected' : '' %>><%= pp[1] %></option><% }) %></optgroup><% }) %></select><button class="btn ghost" type="submit">Show</button></form>
+<p>Roles: <% roles.forEach(function (r, i) { %><a href="/admin/roles?role=<%= r %>"><%= perms.ROLE_LABELS[r] %></a><%= i < roles.length - 1 ? ', ' : '' %><% }) %></p>
+<% if (people.length) { %><table class="grid"><thead><tr><th>Name</th><th>E-mail</th><th>Through</th><th>Two-step</th><th>Last sign-in</th></tr></thead><tbody>
+<% people.forEach(function (p) { var via = [p.role].concat(p.extra_roles || []).filter(function (r) { return roles.indexOf(r) >= 0; }); %><tr><td><%= p.name %></td><td><%= p.email %></td><td><%= via.map(function (r) { return perms.ROLE_LABELS[r] + (r === p.role ? '' : ' (additional)'); }).join(', ') %></td><td><%= p.totp_enabled ? 'on' : 'off' %></td><td><%= p.last_login_at ? fmt.dt(p.last_login_at) : 'never' %></td></tr><% }) %>
+</tbody></table><p class="muted"><%= people.length %> active <%= people.length === 1 ? 'person' : 'people' %>.</p>
+<% } else { %><p class="empty">Nobody active has this permission.</p><% } %>
+<%- include('../partials/footer') %>

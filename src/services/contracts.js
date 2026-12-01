@@ -282,7 +282,7 @@ async function recipients(db, c) {
   for (const e of c.extra_emails || []) if (!out.has(e.toLowerCase())) out.set(e.toLowerCase(), { email: e, name: e, kind: 'staff' });
   return [...out.values()];
 }
-const managers = async (db) => (await db.query(`select id, email, name, kind, role from users where kind = 'staff' and active and role in ('platform_admin','contract_manager')`)).rows;
+const managers = async (db) => (await db.query(`select id, email, name, kind, role from users where kind = 'staff' and active and (role in ('platform_admin','contract_manager') or extra_roles && array['platform_admin','contract_manager']::text[])`)).rows;
 
 function mailBody(c, left, extra) {
   const cfg = require('../config');

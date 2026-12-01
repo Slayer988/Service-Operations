@@ -8,11 +8,11 @@
   var mon = function (s) { return fmt.date(s); };
 %>
 <nav class="weeknav" aria-label="Week">
-  <a class="btn ghost small" href="/operations?week=<%= wk.prev %>">← Previous week</a>
+  <a class="btn ghost small" href="/?week=<%= wk.prev %>">← Previous week</a>
   <span class="weeklabel"><b>Week <%= wk.number %></b> · <%= mon(wk.start) %> to <%= mon(wk.end) %><%= wk.current ? ' (this week, so far)' : '' %></span>
-  <% if (!wk.current) { %><a class="btn ghost small" href="/operations">This week</a><% } %>
-  <% if (!wk.future) { %><a class="btn ghost small" href="/operations?week=<%= wk.next %>">Next week →</a><% } %>
-  <form method="get" action="/operations" class="weekpick"><label class="sr" for="weekpick">Go to the week containing</label><input id="weekpick" type="date" name="week" value="<%= wk.start %>"><button class="btn ghost small" type="submit">Go</button></form>
+  <% if (!wk.current) { %><a class="btn ghost small" href="/">This week</a><% } %>
+  <% if (!wk.future) { %><a class="btn ghost small" href="/?week=<%= wk.next %>">Next week →</a><% } %>
+  <form method="get" action="/" class="weekpick"><label class="sr" for="weekpick">Go to the week containing</label><input id="weekpick" type="date" name="week" value="<%= wk.start %>"><button class="btn ghost small" type="submit">Go</button></form>
 </nav>
 
 <% if (o.tiles.length) { %>

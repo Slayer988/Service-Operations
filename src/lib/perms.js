@@ -82,12 +82,96 @@ const GRANTS = {
   'user.manage': ['platform_admin'],
   'settings.manage': ['platform_admin'],
   'audit.view': ['platform_admin', 'auditor'],
-  'report.view': STAFF_ALL,
+  // Service Desk reports are ticket data: for those who see tickets (until 1.28 every staff role could open them).
+  // Finance reads the time report through time.view_all. Results per engineer are for managers.
+  'report.view': TICKET_VIEW,
+  'report.people': ['platform_admin', 'service_manager', 'contract_manager', 'management', 'dept_head', 'auditor'],
 };
 
-function can(user, perm) {
-  return !!user && Array.isArray(GRANTS[perm]) && GRANTS[perm].includes(user.role);
+// What each permission allows, in plain words, by module (Administration, Roles and access).
+const MODULES = [
+  ['desk', 'Service Desk', [
+    ['ticket.view', 'See tickets (the Security queue only with Security access)'], ['ticket.work', 'Work on tickets: reply, change status, log time'],
+    ['ticket.create_for_customer', 'Raise tickets for customers'], ['ticket.assign', 'Assign tickets'], ['ticket.verify', 'Verify tickets from unknown senders'],
+    ['ticket.sla_note', 'Add SLA notes'], ['security.view', 'See the Security queue and security tickets'], ['notice.manage', 'Publish service notices and major incidents'],
+    ['time.view_all', "See everyone's timesheet"], ['template.manage', 'Share reply templates with the desk'], ['automation.manage', 'Manage automation rules'],
+    ['report.view', 'Service Desk reports'], ['report.people', 'Reports per engineer (workload, satisfaction)'],
+    ['kb.view', 'Read the Knowledge Base'], ['kb.write', 'Write Knowledge Base articles'], ['kb.publish', 'Publish Knowledge Base articles'],
+  ]],
+  ['itsm', 'Service Management', [
+    ['problem.view', 'See problems'], ['problem.manage', 'Manage problems and known errors'], ['change.view', 'See changes'], ['change.manage', 'Manage changes'],
+    ['asset.view', 'See equipment and licences'], ['asset.manage', 'Manage equipment and licences'],
+    ['catalogue.manage', 'Manage the service catalogue'], ['sla.configure', 'Configure SLA policies'], ['engineer.assign', 'Assign execution engineers to services'],
+  ]],
+  ['customers', 'Customers & Sales', [
+    ['customer.view', 'See customers'], ['customer.manage', 'Add and change customers'],
+    ['contract.view', 'See contracts'], ['contract.manage', 'Manage contracts'], ['contract.finance', 'Contract payment schedules'], ['contract.review', 'Review contracts'],
+    ['pipeline.view', 'See the whole pipeline'], ['pipeline.manage', 'Manage opportunities'], ['pipeline.assign_sde', 'Assign engineers to opportunities'],
+    ['pipeline.support', 'Work on opportunities assigned to them'], ['pipeline.escalate', 'Escalate opportunities'],
+    ['tender.view', 'See tenders'], ['tender.manage', 'Manage tenders'], ['tender.contribute', 'Contribute to tenders'], ['tender.review', 'Review tenders'],
+    ['quote.view', 'See quotes'], ['quote.manage', 'Prepare quotes'], ['invoice.view', 'See invoices'], ['invoice.manage', 'Raise invoices and record payments'],
+    ['business.view', 'Business detail on the Operations Overview'],
+  ]],
+  ['delivery', 'Projects & Procurement', [
+    ['project.view', 'See projects'], ['project.manage', 'Manage every project'], ['project.contribute', 'Update tasks on projects they are on'],
+    ['supplier.view', 'See suppliers and contractors'], ['supplier.manage', 'Manage suppliers and contractors'],
+    ['lpo.view', 'See purchase orders'], ['lpo.manage', 'Raise purchase orders'],
+  ]],
+  ['admin', 'Overview and administration', [
+    ['operations.view', 'Operations Overview'], ['operations.manage', 'Write the weekly highlights'],
+    ['mail.view', 'See mailbox status'], ['mail.manage', 'Manage mailboxes and e-mail'], ['user.manage', 'Manage users and access'],
+    ['settings.manage', 'Change settings'], ['audit.view', 'Read the audit log and access reviews'],
+  ]],
+];
+const PERM_LABELS = Object.fromEntries(MODULES.flatMap(([, , list]) => list));
+
+// Administration stays with administrators: these are never added to another role, and never taken from the platform administrator,
+// so nobody can lock everyone out or hand themselves the keys.
+const ADMIN_ONLY = ['user.manage', 'settings.manage', 'mail.manage'];
+const LOCKED = { platform_admin: ['user.manage', 'settings.manage', 'mail.manage', 'audit.view'] };
+// Changes an administrator should think twice about (shown with a warning)
+const SENSITIVE = ['security.view', 'audit.view', 'invoice.manage', 'lpo.manage', 'contract.finance', 'automation.manage'];
+
+// The administrator's changes to the defaults (role_permissions), refreshed from the database every 15 seconds and after each change.
+let overrides = new Map(); // perm -> { add: Set(role), remove: Set(role) }
+let loadedAt = 0;
+function setOverrides(rows) {
+  const m = new Map();
+  for (const r of rows) {
+    if (!GRANTS[r.perm] || !STAFF_ALL.includes(r.role)) continue;
+    if (r.granted && ADMIN_ONLY.includes(r.perm) && r.role !== 'platform_admin') continue;
+    if (!r.granted && (LOCKED[r.role] || []).includes(r.perm)) continue;
+    const o = m.get(r.perm) || { add: new Set(), remove: new Set() };
+    (r.granted ? o.add : o.remove).add(r.role);
+    m.set(r.perm, o);
+  }
+  overrides = m; loadedAt = Date.now();
 }
+async function refresh(db, force = false) {
+  if (!force && Date.now() - loadedAt < 15000) return;
+  try { setOverrides((await db.query('select role, perm, granted from role_permissions')).rows); } catch (e) { if (e.code !== '42P01') throw e; loadedAt = Date.now(); }
+}
+/** Roles that have a permission now (defaults plus the administrator's changes). */
+function rolesFor(perm) {
+  const base = GRANTS[perm]; if (!base) return [];
+  const o = overrides.get(perm);
+  if (!o) return base;
+  return [...new Set([...base.filter((r) => !o.remove.has(r)), ...o.add])];
+}
+/** A person's roles: the main role, and for staff the additional ones. */
+function rolesOf(user) {
+  if (!user) return [];
+  const extra = user.kind === 'staff' && Array.isArray(user.extra_roles) ? user.extra_roles.filter((r) => STAFF_ALL.includes(r)) : [];
+  return [user.role, ...extra];
+}
+
+function can(user, perm) {
+  if (!user || !GRANTS[perm]) return false;
+  const have = rolesFor(perm);
+  return rolesOf(user).some((r) => have.includes(r));
+}
+/** True when any of the person's roles is in the list (approver roles, roles that must use two-step verification...). */
+const hasRole = (user, list) => rolesOf(user).some((r) => (list || []).includes(r));
 
 const ROLE_LABELS = {
   platform_admin: 'Platform administrator', service_manager: 'Service delivery manager',
@@ -99,6 +183,25 @@ const ROLE_LABELS = {
   customer_admin: 'Customer IT administrator', customer_user: 'Customer user',
 };
 const STAFF_ROLES = STAFF_ALL;
+const ROLE_DESCRIPTIONS = {
+  platform_admin: 'Runs the system: users, access, settings, e-mail. Sees everything.',
+  service_manager: 'Runs the service desk and service delivery: tickets, SLAs, customers, problems, changes, projects.',
+  contract_manager: 'Contracts and SLAs, with sight of tickets, quotes and invoices.',
+  agent: 'First line: takes tickets in, verifies senders, works and resolves tickets.',
+  engineer: 'Second and third line: works tickets, problems and changes; updates project tasks.',
+  security_analyst: 'NOC/SOC: everything an agent does, plus the Security queue.',
+  auditor: 'Reads almost everything, changes nothing; reads the audit log and access reviews.',
+  management: 'Executives: reads the business, approves; changes little.',
+  bd_manager: 'Business development: pipeline, quotes, tenders, contracts.',
+  bid_manager: 'Tenders and quotes.',
+  technical_team: 'Technical input to tenders, opportunities, projects, problems and changes.',
+  sde: 'Service delivery engineer: opportunities assigned to them, tenders, project tasks.',
+  finance: 'Invoices and payments, contract finances, approvals, timesheets.',
+  legal: 'Contracts and tenders: review and compliance.',
+  dept_head: 'Department head: projects, reviews, approvals, the weekly highlights.',
+  readonly: 'Reads, never changes.',
+  procurement: 'Suppliers and contractors, purchase orders.',
+};
 const CUSTOMER_ROLES = ['customer_admin', 'customer_user'];
 
 /**
@@ -119,4 +222,4 @@ function ticketVisibility(user, params, alias = 't') {
   return can(user, 'security.view') ? 'true' : `${alias}.queue <> 'security'`;
 }
 
-module.exports = { can, GRANTS, ROLE_LABELS, STAFF_ROLES, CUSTOMER_ROLES, ticketVisibility };
+module.exports = { can, hasRole, rolesOf, rolesFor, refresh, setOverrides, GRANTS, MODULES, PERM_LABELS, ADMIN_ONLY, LOCKED, SENSITIVE, ROLE_LABELS, ROLE_DESCRIPTIONS, STAFF_ROLES, CUSTOMER_ROLES, ticketVisibility };

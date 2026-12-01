@@ -22,8 +22,8 @@
         <% if (b.table) { %><div class="tablewrap"><table class="grid"><thead><tr><% b.table.head.forEach(function (h) { %><th><%= h %></th><% }) %></tr></thead><tbody>
           <% b.table.rows.forEach(function (r) { %><tr><% r.forEach(function (c, i) { %><% if (i === 0) { %><th scope="row"><%= c %></th><% } else { %><td><%= c %></td><% } %><% }) %></tr><% }) %>
         </tbody></table></div><% } %>
-        <% if (b.access) { %><div class="tablewrap"><table class="grid"><thead><tr><th>You can</th><th>Roles that can</th><th>Your role</th></tr></thead><tbody>
-          <% b.access.forEach(function (r) { var mine = r.roles.indexOf(myRole) >= 0; %><tr><th scope="row"><%= r.what %></th><td><%= r.roles.join(', ') %></td><td><%= mine ? 'Yes' : '—' %></td></tr><% }) %>
+        <% if (b.access) { %><div class="tablewrap"><table class="grid"><thead><tr><th>You can</th><th>Roles that can</th><th>You</th></tr></thead><tbody>
+          <% b.access.forEach(function (r) { var mine = r.mine; %><tr><th scope="row"><%= r.what %></th><td><%= r.roles.join(', ') %></td><td><%= mine ? 'Yes' : '—' %></td></tr><% }) %>
         </tbody></table></div><% } %>
       <% }) %>
       <p class="totop"><a href="#top">Back to the top</a></p>

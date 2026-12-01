@@ -21,9 +21,10 @@ const router = express.Router();
 const search = require('../lib/search');
 const { BREACHED, OPEN } = dashboard;
 
-router.get('/', requireStaff, wrap(async (req, res, next) => {
-  // business-only roles (BD, bid, finance, legal, SDE ...) have no ticket queue: their home is the business overview
-  if (!perms.can(req.user, 'ticket.view')) return res.redirect(perms.can(req.user, 'operations.view') ? '/operations' : '/account');
+// The Service Desk dashboard (the home page until 1.28; the home page is now the Operations Overview)
+router.get('/service-desk', requireStaff, wrap(async (req, res, next) => {
+  // business-only roles (BD, bid, finance, legal, SDE ...) have no ticket queue
+  if (!perms.can(req.user, 'ticket.view')) return res.redirect('/');
   const d = await dashboard.staff(q, req.user, config.timezone, u.oneOf(req.query.tab, ['open', 'in_progress', 'resolved'], 'open'));
   const categories = (await settings.get({ query: q }, 'categories', [])) || [];
   const extra = {};
@@ -33,7 +34,7 @@ router.get('/', requireStaff, wrap(async (req, res, next) => {
   if (perms.can(req.user, 'mail.manage')) {
     extra.failedMail = (await q(`select count(*)::int as n from notifications where status = 'failed' and created_at > now() - interval '7 days'`)).rows[0].n;
   }
-  res.render('staff/dashboard', { title: 'Dashboard', d, extra, tiles: dashboard.serviceTiles(await catalogue.featured(q), categories), catIcon: dashboard.catIcon });
+  res.render('staff/dashboard', { title: 'Service Desk Dashboard', d, extra, tiles: dashboard.serviceTiles(await catalogue.featured(q), categories), catIcon: dashboard.catIcon });
 }));
 
 router.get('/tickets', requireStaff, requirePerm('ticket.view'), wrap(async (req, res) => {

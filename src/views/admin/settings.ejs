@@ -39,6 +39,7 @@
 <section class="card"><h2>Security</h2>
 <p><b>Roles that must use two-step verification</b></p>
 <p><% roles.forEach(function (x) { %><label class="inline"><input type="checkbox" name="mfa_required_roles" value="<%= x %>" <%= s.mfa_required_roles.includes(x) ? 'checked' : '' %>> <%= roleLabels[x] %></label> &nbsp; <% }) %></p>
+<p><label for="dormant">An account is dormant after (days without signing in)</label><input id="dormant" name="access_dormant_days" type="number" min="14" max="730" value="<%= s.access_dormant_days || 90 %>"><small>Flagged on the <a href="/admin/access-review">Access review</a>. A person with an additional role must use two-step verification if any of their roles requires it.</small></p>
 <div class="grid2"><p><label>Largest attachment (MB)</label><input name="attachment_max_mb" value="<%= s.attachment_max_mb %>"></p>
 <p><label>Blocked file types (extensions, comma separated)</label><input name="attachment_blocked_ext" value="<%= s.attachment_blocked_ext.join(', ') %>"></p>
 <p><label>Automatic replies per sender per hour (loop protection)</label><input name="email_ack_per_sender_per_hour" value="<%= s.email_ack_per_sender_per_hour %>"></p></div></section>

@@ -36,7 +36,7 @@ router.get('/admin/users', requireStaff, requirePerm('user.manage'), wrap(async 
   await usersPage(req, res);
 }));
 
-const userRows = async () => (await q(`select u.id, u.name, u.email, u.auth_source, u.kind, u.role, u.role_locked, u.active, u.available, u.totp_enabled, u.last_login_at, c.name as customer_name from users u left join customers c on c.id = u.customer_id order by u.kind, u.name`)).rows;
+const userRows = async () => (await q(`select u.id, u.name, u.email, u.auth_source, u.kind, u.role, u.extra_roles, u.role_locked, u.active, u.available, u.totp_enabled, u.last_login_at, c.name as customer_name from users u left join customers c on c.id = u.customer_id order by u.kind, u.name`)).rows;
 
 router.post('/admin/users', requireStaff, requirePerm('user.manage'), wrap(async (req, res) => {
   const email = u.email(req.body.email); const name = u.str(req.body.name, 120);
@@ -61,9 +61,14 @@ router.post('/admin/users/:id(\\d+)', requireStaff, requirePerm('user.manage'), 
       const others = (await db.query(`select count(*)::int as n from users where role = 'platform_admin' and active and id <> $1`, [id])).rows[0].n;
       if (!others) throw new tickets.UserError('There must be at least one active platform administrator.');
     }
-    await db.query('update users set active = $2, available = $3, role = $4 where id = $1', [id, active, available, role]);
+    // additional roles (1.28.0): staff only; never the main role again, never platform administrator (that is always a main role)
+    const extra = target.kind === 'staff' && req.body.extra_form === '1'
+      ? [...new Set([].concat(req.body.extra_roles || []).filter((r) => perms.STAFF_ROLES.includes(r) && r !== role && r !== 'platform_admin'))]
+      : (target.extra_roles || []).filter((r) => r !== role);
+    await db.query('update users set active = $2, available = $3, role = $4, extra_roles = $5 where id = $1', [id, active, available, role, extra]);
     if (!active) await db.query(`delete from session where sess::jsonb ->> 'uid' = $1`, [String(id)]);   // end open sessions at once
-    await audit(db, req.user, 'user_updated', 'user', id, `${target.email}: role ${role}, active ${active}, available ${available}`, target.customer_id, req.ip);
+    const was = (target.extra_roles || []).slice().sort().join(','); const now = extra.slice().sort().join(',');
+    await audit(db, req.user, 'user_updated', 'user', id, `${target.email}: role ${role}${extra.length ? ` + ${extra.join(', ')}` : ''}, active ${active}, available ${available}${was !== now ? ` (additional roles were: ${was || 'none'})` : ''}`, target.customer_id, req.ip);
   });
   req.flash('success', 'Saved.');
   res.redirect('/admin/users');
@@ -91,7 +96,7 @@ router.post('/admin/users/:id(\\d+)/reset-mfa', requireStaff, requirePerm('user.
 }));
 
 // ---------------------------------------------------------------- settings
-const SETTING_KEYS = ['priority_matrix', 'categories', 'resolution_codes', 'sla_pause_statuses', 'reopen_window_days', 'auto_close_days', 'mfa_required_roles', 'attachment_blocked_ext', 'attachment_max_mb', 'sla_warn_percent', 'email_ack_per_sender_per_hour', 'default_sla_policy', 'default_currency', 'retention_notification_days', 'retention_audit_years', 'retention_ticket_years', 'quote_company', 'quote_tax_rate', 'quote_tax_label', 'quote_validity_days', 'quote_terms', 'guest_requests_enabled', 'login_notice', 'lpo_terms', 'lpo_delivery_address', 'invoice_terms', 'invoice_due_days', 'invoice_bank_details', 'invoice_hourly_rate', 'tender_reminder_days', 'contract_types', 'contract_reminder_days', 'contract_expiring_days', 'tender_types', 'tender_require_reviews', 'tender_status_labels', 'pipeline_probabilities', 'pipeline_stage_labels', 'opportunity_categories', 'currencies', 'departments', 'branding_logo_recolor'];
+const SETTING_KEYS = ['priority_matrix', 'categories', 'resolution_codes', 'sla_pause_statuses', 'reopen_window_days', 'auto_close_days', 'mfa_required_roles', 'attachment_blocked_ext', 'attachment_max_mb', 'sla_warn_percent', 'email_ack_per_sender_per_hour', 'default_sla_policy', 'default_currency', 'retention_notification_days', 'retention_audit_years', 'retention_ticket_years', 'quote_company', 'quote_tax_rate', 'quote_tax_label', 'quote_validity_days', 'quote_terms', 'guest_requests_enabled', 'login_notice', 'lpo_terms', 'lpo_delivery_address', 'invoice_terms', 'invoice_due_days', 'invoice_bank_details', 'invoice_hourly_rate', 'access_dormant_days', 'tender_reminder_days', 'contract_types', 'contract_reminder_days', 'contract_expiring_days', 'tender_types', 'tender_require_reviews', 'tender_status_labels', 'pipeline_probabilities', 'pipeline_stage_labels', 'opportunity_categories', 'currencies', 'departments', 'branding_logo_recolor'];
 
 router.get('/admin/settings', requireStaff, requirePerm('settings.manage'), wrap(async (req, res) => {
   const s = await settings.getAll({ query: q }, SETTING_KEYS);
@@ -156,6 +161,7 @@ router.post('/admin/settings', requireStaff, requirePerm('settings.manage'), wra
       await set('quote_terms', u.str(b.quote_terms, 4000));
       if (b.lpo_terms !== undefined) await set('lpo_terms', u.str(b.lpo_terms, 4000));
       if (b.lpo_delivery_address !== undefined) await set('lpo_delivery_address', u.str(b.lpo_delivery_address, 500));
+      if (b.access_dormant_days !== undefined) await set('access_dormant_days', u.intIn(b.access_dormant_days, 14, 730) ?? 90);
       if (b.invoice_terms !== undefined) await set('invoice_terms', u.str(b.invoice_terms, 4000));
       if (b.invoice_bank_details !== undefined) await set('invoice_bank_details', u.str(b.invoice_bank_details, 1000));
       if (b.invoice_due_days !== undefined) await set('invoice_due_days', u.intIn(b.invoice_due_days, 0, 365) ?? 30);

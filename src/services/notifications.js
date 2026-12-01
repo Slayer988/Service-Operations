@@ -36,7 +36,7 @@ async function enqueue(db, { kind, ticketId = null, renewalId = null, tenderId =
 async function supervisors(db, queue = 'it_services') {
   const r = await db.query(
     `select id, email, name, kind, role from users
-      where kind = 'staff' and active and role in ('service_manager','platform_admin')`,
+      where kind = 'staff' and active and (role in ('service_manager','platform_admin') or extra_roles && array['service_manager','platform_admin']::text[])`,
   );
   return r.rows.filter((u) => queue !== 'security' || perms.can(u, 'security.view'));
 }

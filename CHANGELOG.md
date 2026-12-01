@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.28.0
+- **The Operations Overview is the home page** (`/`). The ticket dashboard is now the **Service Desk Dashboard** (`/service-desk`), first in the Service Desk group of the menu, and **Reports** moved into the Service Desk group (the Insights group is gone). Old links to `/operations` and `/business` lead to the home page, keeping the chosen week.
+- **Access review: role-based access tightened and made manageable** (migration 027):
+  - **Service Desk reports follow ticket access.** Until now every staff role could open them, including roles that cannot see tickets (finance, legal, business development, bids, procurement, technical team, SDE, department heads). Now they need ticket access (`report.view`); reports per engineer (workload, tickets by engineer, satisfaction by engineer) need the new `report.people` (managers, management, department heads, auditors); finance keeps *Time spent per customer* through `time.view_all`.
+  - **Additional roles**: a staff member has a main role and can be given additional roles (User management, under the role); they may do what any of their roles allows. Approvals, two-step verification requirements and supervisor e-mails count every role. Platform administrator is always a main role.
+  - **Administration, Roles and access**: every permission described in plain words, by module. Administrators tick or untick permissions per role; changes apply at once, are marked with who changed them and when, are audited, and can be put back to the defaults. Only differences from the built-in defaults are stored (`role_permissions`). **Compare all roles** (on screen, Excel, PDF, CSV) and **who** has a permission. Administration (users, settings, e-mail) can never be given to another role or taken from administrators.
+  - **Administration, Access review**: every active account with its roles, sign-in method, two-step verification and last sign-in; flags accounts never used, dormant (days in Settings, default 90), missing two-step verification where a role requires it, administrators without it, many additional roles, users of suspended customers. Download it, and **record the review** with a note: the list as it was is kept (`access_reviews`) for auditors. A reminder shows when the last review is more than 90 days old.
+  - Auditors can read Roles and access and the Access review, and change nothing.
+  - The manual's *Who can do what* is generated from the live settings, lists every permission, and shows what *you* can do.
+- Demo data: the demo contract manager also has the bid manager role.
+
 ## 1.27.0
 - **The menu is grouped**: Service Desk, Service Management, Customers & Sales, Projects & Procurement, Insights. Press a heading to fold or open its group; the folded groups are remembered on that computer (cookie `itsm.navg`) and drawn by the server, so nothing jumps on load. A folded group shows the total of its counters; the group of the page you are on is always open. With the narrow (icons only) menu, the headings give way to thin lines. **On phones** the menu button now opens the grouped menu as a list, instead of a strip that scrolls sideways.
 - **Invoices** (migration 026), under Customers & Sales, for finance:

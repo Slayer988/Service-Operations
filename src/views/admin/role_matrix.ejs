@@ -1,0 +1,9 @@
+<%- include('../partials/header') %>
+<p><a href="/admin/roles">← Roles and access</a></p>
+<div class="head"><h1>Roles and permissions</h1><span class="muted">Download: <a href="/admin/roles/matrix?format=xlsx">Excel</a> · <a href="/admin/roles/matrix?format=pdf">PDF</a> · <a href="/admin/roles/matrix?format=csv">CSV</a></span></div>
+<p class="muted">Every role against every permission, as it is now (defaults plus changes). Press a role to change it.</p>
+<div class="tablewrap"><table class="grid matrix"><thead><tr><th>Permission</th><% perms.STAFF_ROLES.forEach(function (r) { %><th class="rot"><a href="/admin/roles?role=<%= r %>"><%= perms.ROLE_LABELS[r] %></a></th><% }) %></tr></thead><tbody>
+<% var last = ''; rows.forEach(function (row) { if (row.module !== last) { last = row.module; %><tr class="sub"><th colspan="<%= perms.STAFF_ROLES.length + 1 %>"><%= row.module %></th></tr><% } %>
+<tr><th scope="row"><a href="/admin/roles/who?perm=<%= row.perm %>"><%= row.what %></a></th><% perms.STAFF_ROLES.forEach(function (r) { %><td class="c"><%= row[r] ? '✓' : '' %></td><% }) %></tr><% }) %>
+</tbody></table></div>
+<%- include('../partials/footer') %>
