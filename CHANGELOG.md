@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.4 — "502 Bad Gateway" after upgrading on Oracle Linux 9
+- **nginx could not reach the application under SELinux.** 1.28.1 replaced the general "nginx may make network connections" setting with a label on port 3000 only. On Oracle Linux / RHEL 9 the base policy already assigns ports 3000-3001 to `ntop_port_t`, and that wins over the local label, so nginx was refused (`connect() to 127.0.0.1:3000 failed (13: Permission denied)`) and every page showed 502. The installer now uses the port label only when no other type claims the port, and otherwise turns `httpd_can_network_connect` back on.
+- **The installer now checks the site the way a browser reaches it, through nginx**, not only the application's own port. If SELinux still blocks nginx it switches the setting on and checks again; if the site is still unreachable it stops with the nginx log instead of reporting success.
+- To repair a server by hand: `setsebool -P httpd_can_network_connect 1`.
+
 ## 1.28.3 — installer fix
 - **The installer hands the database tables to `itsm_owner` only after the tests pass, in the same step that gives the application its rights back.** In 1.28.1 and 1.28.2 the hand-over ran before the tests: when the tests failed, the installer stopped in between and the running application lost access to its own tables ("permission denied"). If the migration itself fails, the tables are now handed back so the running version keeps working.
 - Four tests failed on a real server: three expected stored secrets in the older format (`v1:`), but the installer now sets `DATA_KEY`, so they are correctly stored as `v2:`; the audit-log rights test tried to create a database role, which the application's own account may not do on a server (it now checks what it can and skips only that part). The whole suite was run the way the server runs it (an ordinary database account, `DATA_KEY` set): all pass.

@@ -212,8 +212,15 @@ nginx -t
 
 if command -v getenforce >/dev/null && [ "$(getenforce)" != "Disabled" ]; then
   say "Configuring SELinux (staying in enforcing mode)"
-  # nginx may connect to the application's port only (1.28.1), not to any address: label port 3000 as a web port
-  if semanage port -a -t http_port_t -p tcp 3000 2>/dev/null || semanage port -m -t http_port_t -p tcp 3000 2>/dev/null; then
+  # nginx may connect to the application's port only (1.28.1), not to any address: label port 3000 as a web port.
+  # 1.28.4: on Oracle Linux / RHEL 9 the base policy already gives 3000-3001 to ntop_port_t, and that range wins over a local label,
+  # so labelling alone left nginx locked out (502). Only rely on the label when no other type claims the port; otherwise allow
+  # nginx's network connections (the setting used before 1.28.1). The check after start-up below catches anything else.
+  semanage port -a -t http_port_t -p tcp 3000 2>/dev/null || semanage port -m -t http_port_t -p tcp 3000 2>/dev/null || true
+  if semanage port -l | awk '$1 != "http_port_t"' | grep -qE '(^|[ ,])3000([,-]|$)'; then
+    echo "Port 3000 is also claimed by another SELinux type (for example ntop_port_t); allowing nginx network connections."
+    setsebool -P httpd_can_network_connect 1
+  elif semanage port -l | awk '$1 == "http_port_t"' | grep -qE '(^|[ ,])3000(,|$)'; then
     setsebool -P httpd_can_network_connect 0
   else
     echo "WARNING: could not label port 3000 for nginx; allowing nginx network connections instead."
@@ -276,6 +283,23 @@ ok=0
 for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/healthz >/dev/null 2>&1 && { ok=1; break; }; sleep 1; done
 if [ "$ok" -ne 1 ]; then journalctl -u itsm-web -n 40 --no-pager; die "The web application did not start. See the log above."; fi
 sleep 2; systemctl is-active --quiet itsm-worker || { journalctl -u itsm-worker -n 30 --no-pager; die "The worker did not start."; }
+
+# 1.28.4: check the way a browser comes in, through nginx. The application answering on its own port is not enough: in 1.28.1-1.28.3
+# SELinux could still stop nginx reaching it, and every page showed "502 Bad Gateway".
+NGX_PORT=$([ "$TLS" -eq 1 ] && echo 443 || echo 80)
+via_nginx() { curl -sk -o /dev/null -w '%{http_code}' --resolve "$DOMAIN:$NGX_PORT:127.0.0.1" "$SCHEME://$DOMAIN/healthz"; }
+code="$(via_nginx)"
+if [ "$code" != "200" ] && command -v getenforce >/dev/null && [ "$(getenforce)" = "Enforcing" ] \
+   && tail -n 20 /var/log/nginx/error.log 2>/dev/null | grep -q '3000 failed (13: Permission denied)'; then
+  echo "SELinux stopped nginx reaching the application; allowing nginx network connections."
+  setsebool -P httpd_can_network_connect 1
+  sleep 1; code="$(via_nginx)"
+fi
+if [ "$code" != "200" ]; then
+  tail -n 15 /var/log/nginx/error.log 2>/dev/null
+  die "The application runs, but nginx cannot reach it (answer $code through nginx). See the nginx log above."
+fi
+echo "Reachable through nginx."
 
 # ---------------------------------------------------------------- first administrator / demo data
 SUMMARY=""
