@@ -2814,7 +2814,7 @@ test('1.28.1 audit M4: with the server set-up the application account can add to
     await assert.rejects(c.query("select audit_purge(interval '1 day')"), /permission denied|at least one year/); await c.query('rollback to s');
     await c.query(`select count(*) from tickets`);
     await c.query('rollback');
-  } finally { c.release(); await q('reassign owned by itsm_m4_test to postgres; drop owned by itsm_m4_test; drop role itsm_m4_test'); }
+  } finally { c.release(); await q('reassign owned by itsm_m4_test to current_user; drop owned by itsm_m4_test; drop role itsm_m4_test'); }
   assert.match(migrate.grants('itsm'), /revoke update, delete, truncate on audit_log/);
   assert.throws(() => migrate.grants('itsm; drop table users'), /Not a valid role name/);
 });
@@ -2836,7 +2836,8 @@ test('1.28.1 audit low findings: forced password change, lean sessions, clean er
   // L3: malformed address and oversized form
   assert.equal((await anon.req('GET', '/tickets/%E0%A4%A')).status, 400);
   const big = new Client(); await big.login(ctx.agent.email);
-  assert.equal((await big.post('/account/theme', { theme: 'x'.repeat(400000) })).status, 413);
+  const tooBig = await big.post('/account/theme', { theme: 'x'.repeat(400000) });
+  assert.equal(tooBig.status, 413); assert.match(tooBig.text, /larger than this form accepts/, 'a plain, readable answer');
   // L5: pages never receive the password hash
   assert.ok(!(await big.get('/account')).text.includes('scrypt$'));
   // L8: a session ends after the maximum age even while in use
