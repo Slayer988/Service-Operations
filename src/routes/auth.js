@@ -15,6 +15,7 @@ const { wrap } = require('./util');
 const ldap = require('../lib/ldap');
 const directory = require('../services/directory');
 const { requireLogin } = require('../middleware/auth');
+const accountNotice = require('../lib/account_notice');
 
 const router = express.Router();
 
@@ -25,7 +26,9 @@ function regenerate(req) {
 }
 
 async function completeLogin(req, res, user, ip) {
+  const before = (await q('select last_login_at from users where id = $1', [user.id])).rows[0];
   await regenerate(req);
+  req.session.previousLogin = before && before.last_login_at ? new Date(before.last_login_at).toISOString() : null;   // shown on My account (S11)
   res.clearCookie(sessionLib.SHOWN);                                                            // the next time-out may say so again
   req.session.uid = user.id;
   req.session.startedAt = Date.now();                                                         // for the maximum session age (audit L8)
@@ -74,6 +77,17 @@ router.get('/session/expired', (req, res) => {
 const IP_LIMIT = 30;            // failures from one address, any accounts, within the lockout time
 const GLOBAL_LIMIT = 50;        // failures on one account from all addresses within an hour: the account is locked for everyone
 const ipBlocked = async (ip) => (await q(`select count(*)::int as n from login_failures where ip = $1 and at > now() - ($2 || ' minutes')::interval`, [String(ip), String(config.lockoutMinutes)])).rows[0].n >= IP_LIMIT;
+/**
+ * Is the typed name (an e-mail address or a directory user name) locked for this address? Counted whether or not an account exists, so
+ * a directory name is limited before the directory is asked (S7), and an unknown address answers "locked" like a real one (S12).
+ */
+async function identBlocked(req, ident) {
+  if (!ident) return false;
+  const r = (await q(`select count(*) filter (where ip = $2 and at > now() - ($3 || ' minutes')::interval)::int as here,
+                             count(*) filter (where at > now() - interval '1 hour')::int as everywhere
+                        from login_failures where ident = $1`, [ident, String(req.ip), String(config.lockoutMinutes)])).rows[0];
+  return r.here >= config.lockoutAttempts || r.everywhere >= GLOBAL_LIMIT;
+}
 /** Is this account locked for this address (or for everyone)? */
 async function accountBlocked(req, row) {
   if (row.locked_until && new Date(row.locked_until) > new Date()) return true;
@@ -81,8 +95,8 @@ async function accountBlocked(req, row) {
   return n >= config.lockoutAttempts;
 }
 /** Counts a failed attempt (wrong password or wrong two-step code: both lead to the same lock). Returns true when the account was just locked for this address. */
-async function recordFailure(req, row, why, action = 'login_failed') {
-  await q('insert into login_failures (ip, user_id) values ($1,$2)', [String(req.ip), row ? row.id : null]);
+async function recordFailure(req, row, why, action = 'login_failed', ident = null) {
+  await q('insert into login_failures (ip, user_id, ident) values ($1,$2,$3)', [String(req.ip), row ? row.id : null, ident || (row ? String(row.email).toLowerCase() : null)]);
   if (!row) return false;
   const here = (await q(`select count(*)::int as n from login_failures where user_id = $1 and ip = $2 and at > now() - ($3 || ' minutes')::interval`, [row.id, String(req.ip), String(config.lockoutMinutes)])).rows[0].n;
   const everywhere = (await q(`select count(*)::int as n from login_failures where user_id = $1 and at > now() - interval '1 hour'`, [row.id])).rows[0].n;
@@ -126,8 +140,8 @@ async function directoryLogin(req, res, { cfg, ident, pw, next, row, fail }) {
     return fail('The directory server could not be reached. Try again, or ask an administrator.');
   }
   if (!result.ok) {
-    if (row) await recordFailure(req, row, `directory: ${result.reason}`);
-    else { await recordFailure(req, null, ''); await audit({ query: q }, null, 'login_failed', 'user', ident, `directory: ${result.reason}`, null, req.ip); }
+    if (row) await recordFailure(req, row, `directory: ${result.reason}`, 'login_failed', ident);
+    else { await recordFailure(req, null, '', 'login_failed', ident); await audit({ query: q }, null, 'login_failed', 'user', ident, `directory: ${result.reason}`, null, req.ip); }
     return fail(result.reason === 'no_email' ? 'Your directory account has no e-mail address, so it cannot be used here.' : undefined);
   }
   const out = await directory.signIn({ query: q }, result);
@@ -150,6 +164,11 @@ router.post('/login', wrap(async (req, res) => {
     return res.status(429).render('auth/login', { title: 'Sign in', next, error: `Too many failed sign-ins from your network. Wait ${config.lockoutMinutes} minutes and try again.` });
   }
 
+  if (await identBlocked(req, ident)) {
+    await audit({ query: q }, null, 'login_blocked', 'user', ident, 'too many failed sign-ins with this name from this address', null, req.ip);
+    return fail(LOCKED);
+  }
+
   const row = ident ? (await q(
     `select u.*, c.status as customer_status from users u left join customers c on c.id = u.customer_id where lower(u.email) = $1`, [ident])).rows[0] : null;
 
@@ -158,14 +177,22 @@ router.post('/login', wrap(async (req, res) => {
     const cfg = await directory.loadConfig({ query: q });
     if (cfg.enabled && ident) return directoryLogin(req, res, { cfg, ident, pw, next, row, fail });
   }
-  if (!row || row.auth_source === 'ldap') { await password.dummyVerify(pw); await recordFailure(req, null, ''); await audit({ query: q }, null, 'login_failed', 'user', ident, 'unknown account', null, req.ip); return fail(); }
+  if (!row || row.auth_source === 'ldap') { await password.dummyVerify(pw); await recordFailure(req, null, '', 'login_failed', ident); await audit({ query: q }, null, 'login_failed', 'user', ident, 'unknown account', null, req.ip); return fail(); }
   if (await accountBlocked(req, row)) {
     await audit({ query: q }, row, 'login_blocked', 'user', row.id, 'account locked', row.customer_id, req.ip);
     return fail(LOCKED);
   }
   const ok = row.active && row.password_hash && await password.verify(pw, row.password_hash);
-  if (!ok) { await recordFailure(req, row, 'wrong password'); return fail(); }
+  if (!ok) { await recordFailure(req, row, 'wrong password', 'login_failed', ident); return fail(); }
   if (row.customer_status === 'suspended') return fail('Your organisation is suspended. Please contact your service provider.');
+  // a one-time password (new account or an administrator's reset) works only for a limited time (S10)
+  if (row.must_change_password && row.auth_source === 'local') {
+    const hours = Number(await settings.get({ query: q }, 'one_time_password_hours', 72)) || 72;
+    if (row.password_changed_at && Date.now() - new Date(row.password_changed_at).getTime() > hours * 3600000) {
+      await audit({ query: q }, row, 'login_denied', 'user', row.id, `one-time password older than ${hours} hours`, row.customer_id, req.ip);
+      return fail(`Your one-time password has expired (it is valid for ${hours} hours). Ask your administrator for a new one.`);
+    }
+  }
   return finishLogin(req, res, row, next);
 }));
 
@@ -204,7 +231,12 @@ router.post('/logout', (req, res) => {
 });
 
 // ---- account: password and MFA
-router.get('/account', requireLogin, (req, res) => res.render('auth/account', { title: 'My account' }));
+router.get('/account', requireLogin, wrap(async (req, res) => {
+  // the sign-in before this one, and failed tries on this account since then (S11, OWASP: report the last use of the account)
+  const prev = req.session.previousLogin ? new Date(req.session.previousLogin) : null;
+  const failed = (await q(`select count(*)::int as n from login_failures where user_id = $1 and at > $2`, [req.user.id, prev || new Date(Date.now() - 2 * 86400000)])).rows[0].n;
+  res.render('auth/account', { title: 'My account', previousLogin: prev, failedSince: failed });
+}));
 
 // ---- appearance: the theme switch next to the notification bell posts here (one of the five themes; remembered for the person and in this browser)
 router.post('/account/theme', requireLogin, wrap(async (req, res) => {
@@ -215,10 +247,24 @@ router.post('/account/theme', requireLogin, wrap(async (req, res) => {
   return res.redirect(themes.safeBack(req.body.back));
 }));
 
+/**
+ * The current password asked again on My account (change password, turn off two-step). Wrong tries count towards the same lock as
+ * sign-in (S6): someone using another person's open session cannot guess the password without limit. Returns false after ending the
+ * session when the account locks.
+ */
+async function currentPasswordOk(req, res, typed, why) {
+  if (await accountBlocked(req, req.user)) { req.session.destroy(() => res.redirect('/login?locked=1')); return null; }
+  if (await password.verify(String(typed || ''), req.user.password_hash)) return true;
+  if (await recordFailure(req, req.user, why, 'password_check_failed')) { req.session.destroy(() => res.redirect('/login?locked=1')); return null; }
+  return false;
+}
+
 router.post('/account/password', requireLogin, wrap(async (req, res) => {
   if (req.user.auth_source === 'ldap') { req.flash('error', 'Your password is managed in Active Directory.'); return res.redirect('/account'); }
   const { current, next1, next2 } = { current: String(req.body.current || ''), next1: String(req.body.next1 || ''), next2: String(req.body.next2 || '') };
-  if (!(await password.verify(current, req.user.password_hash))) { req.flash('error', 'Your current password is not correct.'); return res.redirect('/account'); }
+  const okNow = await currentPasswordOk(req, res, current, 'wrong current password (change password)');
+  if (okNow === null) return undefined;
+  if (!okNow) { req.flash('error', 'Your current password is not correct.'); return res.redirect('/account'); }
   if (next1 !== next2) { req.flash('error', 'The new passwords do not match.'); return res.redirect('/account'); }
   const problem = password.policyError(next1, { email: req.user.email });
   if (problem) { req.flash('error', problem); return res.redirect('/account'); }
@@ -226,6 +272,7 @@ router.post('/account/password', requireLogin, wrap(async (req, res) => {
   await q('update users set password_hash = $2, password_changed_at = now(), must_change_password = false where id = $1', [req.user.id, await password.hash(next1)]);
   await sessionLib.endOtherSessions({ query: q }, req.user.id, req.sessionID);                 // a changed password signs out every other browser
   await audit({ query: q }, req.user, 'password_changed', 'user', req.user.id, '', req.user.customer_id, req.ip);
+  await accountNotice.send({ query: q }, req.user, 'password_changed');
   req.flash('success', 'Password changed. Any other place you were signed in has been signed out.');
   return res.redirect(req.user.must_change_password ? home(req.user) : '/account');
 }));
@@ -247,6 +294,7 @@ router.post('/account/mfa/enable', requireLogin, wrap(async (req, res) => {
   await q('update users set totp_secret = $2, totp_enabled = true, totp_last_step = $3 where id = $1', [req.user.id, twofactor.protect(secret), step]);
   req.session.pendingTotp = null;
   await audit({ query: q }, req.user, 'mfa_enabled', 'user', req.user.id, '', req.user.customer_id, req.ip);
+  await accountNotice.send({ query: q }, req.user, 'mfa_enabled');
   req.flash('success', 'Two-step verification is on.');
   return res.redirect('/account');
 }));
@@ -254,13 +302,18 @@ router.post('/account/mfa/enable', requireLogin, wrap(async (req, res) => {
 router.post('/account/mfa/disable', requireLogin, wrap(async (req, res) => {
   const required = (await settings.get({ query: q }, 'mfa_required_roles', [])) || [];
   if (perms.hasRole(req.user, required)) { req.flash('error', 'Your role requires two-step verification, so it cannot be turned off.'); return res.redirect('/account'); }
-  const passwordOk = req.user.auth_source === 'ldap' || await password.verify(String(req.body.current || ''), req.user.password_hash);
+  let passwordOk = true;
+  if (req.user.auth_source !== 'ldap') {
+    passwordOk = await currentPasswordOk(req, res, req.body.current, 'wrong current password (turn off two-step)');
+    if (passwordOk === null) return undefined;
+  }
   const step = totp.matchStep(twofactor.reveal(req.user.totp_secret), req.body.code);
   if (!passwordOk || step === null || !(await claimStep(req.user.id, step))) {
     req.flash('error', 'Password or code not correct.'); return res.redirect('/account/mfa');
   }
   await q('update users set totp_secret = null, totp_enabled = false, totp_last_step = null where id = $1', [req.user.id]);
   await audit({ query: q }, req.user, 'mfa_disabled', 'user', req.user.id, '', req.user.customer_id, req.ip);
+  await accountNotice.send({ query: q }, req.user, 'mfa_disabled');
   req.flash('success', 'Two-step verification is off.');
   return res.redirect('/account');
 }));

@@ -10,7 +10,7 @@ const tickets = require('../services/tickets');
 const Q = require('../services/quotes');
 const A = require('../services/approvals');
 /** May this person decide the waiting approval shown on the page? */
-const apDecider = (user, ap, ownerId) => !!(ap && ap.pending && A.canDecide(user, ap.pending.record.roles) && user.id !== Number(ap.pending.record.requested_by) && user.id !== Number(ownerId));
+const apDecider = (user, ap, ownerId) => A.mayDecide(user, ap, ownerId);
 const { wrap } = require('./util');
 const { requireStaff, requirePerm } = require('../middleware/auth');
 const config = require('../config');

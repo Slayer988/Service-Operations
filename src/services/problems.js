@@ -63,7 +63,7 @@ async function get(db, id) {
 
 async function linkTicket(db, p, ref, actor) {
   // a Security-queue ticket only for those who may see it (audit H2); the same answer as for a ticket that does not exist
-  const t = (await db.query(`select t.id, t.ref, t.subject from tickets t where upper(t.ref) = upper($1) and ${require('../lib/perms').ticketVisibility(actor, 't')}`, [u.str(ref, 20)])).rows[0];
+  const t = (await db.query(`select t.id, t.ref, t.subject from tickets t where upper(t.ref) = upper($1) and ${require('../lib/perms').staffTicketFilter(actor, 't')}`, [u.str(ref, 20)])).rows[0];
   if (!t) throw new UserError(`There is no ticket ${ref}.`);
   const r = await db.query('insert into problem_tickets (problem_id, ticket_id, linked_by) values ($1,$2,$3) on conflict do nothing', [p.id, t.id, actor.id]);
   if (r.rowCount) {

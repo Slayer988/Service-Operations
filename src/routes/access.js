@@ -10,7 +10,7 @@ const reporting = require('../lib/reporting');
 const u = require('../lib/util');
 const tickets = require('../services/tickets');
 const { wrap } = require('./util');
-const { requireStaff } = require('../middleware/auth');
+const { requireStaff, guard } = require('../middleware/auth');
 
 const router = express.Router();
 const config = require('../config');
@@ -19,8 +19,8 @@ const when = (d) => (d ? new Intl.DateTimeFormat('sv-SE', { timeZone: config.tim
 const db0 = { query: q };
 // administrators change; auditors read
 const canRead = (user) => perms.can(user, 'user.manage') || perms.can(user, 'audit.view');
-const read = [requireStaff, (req, res, next) => (canRead(req.user) ? next() : res.status(403).render('error', { title: 'Not allowed', message: 'Only administrators and auditors can see roles and access.' }))];
-const manage = [requireStaff, (req, res, next) => (perms.can(req.user, 'user.manage') ? next() : res.status(403).render('error', { title: 'Not allowed', message: 'Only administrators can change roles and access.' }))];
+const read = [requireStaff, guard((req, res, next) => (canRead(req.user) ? next() : res.status(403).render('error', { title: 'Not allowed', message: 'Only administrators and auditors can see roles and access.' })), 'user.manage|audit.view')];
+const manage = [requireStaff, guard((req, res, next) => (perms.can(req.user, 'user.manage') ? next() : res.status(403).render('error', { title: 'Not allowed', message: 'Only administrators can change roles and access.' })), 'user.manage')];
 const ALL_PERMS = () => perms.MODULES.flatMap(([, , list]) => list.map(([p]) => p));
 
 /** How many people hold each role, as their main role and as an additional one. */
@@ -126,7 +126,6 @@ async function reviewRows(dormantDays, mfaRoles) {
     return { ...r, flags, roles, rolesText: roles.join(' + '), flagsText: flags.map((f) => f[1]).join('; '), admin: perms.hasRole(r, ['platform_admin']) };
   });
 }
-const lastReview = async () => (await q('select id, reviewer_name, reviewed_at, accounts, flagged, note from access_reviews order by reviewed_at desc limit 1')).rows[0] || null;
 
 router.get('/admin/access-review', ...read, wrap(async (req, res) => {
   const dormantDays = Number(await settings.get(db0, 'access_dormant_days', 90)) || 90;

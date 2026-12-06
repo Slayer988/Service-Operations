@@ -99,6 +99,9 @@ function required(r, entity, d) {
 
 // any of the person's roles counts (1.28: a person can hold more than one role)
 const canDecide = (user, roles) => user && user.kind === 'staff' && perms.hasRole(user, ['platform_admin', ...(roles || [])]);
+/** Whether to offer this person the Approve / Decline buttons for the waiting step (state() result): their role, not their own item, not an earlier approver. */
+const mayDecide = (user, st, ownerId) => !!(st && st.pending && canDecide(user, st.pending.record.roles) && user.id !== Number(st.pending.record.requested_by) && user.id !== Number(ownerId)
+  && !(st.history || []).some((h) => h.level < st.pending.record.level && h.status === 'approved' && Number(h.decided_by) === user.id));
 
 /** Where the item stands: { needed: [{ level, roles, reasons, record }], complete, next, pending, rejected } */
 async function state(db, entity, d, r = null) {
@@ -154,6 +157,8 @@ async function decide(db, approvalId, actor, decision, comment, ip = '') {
   if (!d || d.status !== 'draft') throw new UserError(`The ${ENTITY_LABEL[a.entity]} is no longer a draft.`);
   if (!canDecide(actor, a.roles)) throw new UserError('Your role cannot approve this.');
   if (actor.id === Number(a.requested_by) || actor.id === Number(d.owner_id)) throw new UserError(`You cannot approve your own ${ENTITY_LABEL[a.entity]}: someone else must decide.`);
+  // four eyes (1.28.7, review S2): whoever gave an earlier approval of this item cannot give the next one as well
+  if (await decidedEarlier(db, a, actor.id)) throw new UserError('You already approved an earlier step of this request: the next approval must come from someone else.');
   const note = u.str(comment, 1000);
   if (decision === 'rejected' && !note) throw new UserError('Say why it is not approved, so it can be put right.');
   if (Number(a.amount) !== Number(d.total) || a.currency !== d.currency) throw new UserError('The amount changed after approval was asked for. Ask for approval again.');
@@ -171,6 +176,12 @@ async function decide(db, approvalId, actor, decision, comment, ip = '') {
     }
   }
   return { entity: a.entity, id: d.id, href: d.href };
+}
+
+/** Did this person approve an earlier level of the same item (still standing, not withdrawn)? */
+async function decidedEarlier(db, a, userId) {
+  return (await db.query(`select 1 from approvals where entity = $1 and entity_id = $2 and level < $3 and status = 'approved' and decided_by = $4 limit 1`,
+    [a.entity, a.entity_id, a.level, userId])).rows.length > 0;
 }
 
 /** Called when a draft changes: its approvals no longer cover it. */
@@ -200,7 +211,7 @@ async function waitingFor(db, user) {
   const rows = (await db.query(`select a.*, rq.name as requested_by_name from approvals a join users rq on rq.id = a.requested_by where a.status = 'pending' order by a.requested_at`)).rows;
   const out = [];
   for (const a of rows) {
-    if (!canDecide(user, a.roles) || Number(a.requested_by) === user.id) continue;
+    if (!canDecide(user, a.roles) || Number(a.requested_by) === user.id || await decidedEarlier(db, a, user.id)) continue;
     const d = await load(db, a.entity, a.entity_id);
     if (!d || Number(d.owner_id) === user.id) continue;
     out.push({ ...a, item: d });
@@ -222,4 +233,4 @@ async function history(db, entity, id) {
                            where a.entity = $1 and a.entity_id = $2 and a.status <> 'withdrawn' order by a.id`, [entity, id])).rows;
 }
 
-module.exports = { history, DONE_VERB, DEFAULTS, KEYS, APPROVER_ROLES, STATUS_LABELS, ENTITY_LABEL, parseLimits, formatLimits, rules, required, state, load, request, decide, withdraw, assertApproved, waitingFor, isApprover, canDecide };
+module.exports = { history, DONE_VERB, DEFAULTS, KEYS, APPROVER_ROLES, STATUS_LABELS, ENTITY_LABEL, parseLimits, formatLimits, rules, required, state, load, request, decide, withdraw, assertApproved, waitingFor, isApprover, canDecide, mayDecide };

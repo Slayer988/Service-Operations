@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
 <h1>Our users</h1>
-<% if (newPassword) { %><section class="notice"><p>User created. Give them this first password (it is shown only now): <code class="key"><%= newPassword.password %></code> for <%= newPassword.email %>. They should change it after signing in.</p></section><% } %>
+<% if (newPassword) { %><section class="notice"><p>User created. Give them this first password (it is shown only now): <code class="key"><%= newPassword.password %></code> for <%= newPassword.email %>. It works for <%= newPassword.hours || 72 %> hours; they choose their own at the first sign-in.</p></section><% } %>
 <table class="grid"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Last sign-in</th><th></th></tr></thead><tbody>
 <% rows.forEach(function (r) { %><tr><td><%= r.name %></td><td><%= r.email %></td><td><%= roleLabels[r.role] %></td><td><%= r.active ? 'Yes' : 'No' %></td><td><%= fmt.dt(r.last_login_at) %></td>
 <td><% if (r.id !== user.id) { %><form method="post" action="/portal/users/<%= r.id %>/toggle"><%- include('../partials/csrf') %><button class="link" type="submit"><%= r.active ? 'Disable' : 'Enable' %></button></form><% } %></td></tr><% }) %>

@@ -158,9 +158,12 @@ test('engineer reassignment keeps history and is audited', async () => {
 
 test('restricted tickets are not described in e-mail to engineers without Security access', async () => {
   const t = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'Ransomware suspected', queue: 'security', requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
-  const n = (await q(`select * from notifications where ticket_id = $1 and kind = 'engineer_new_ticket'`, [t.id])).rows[0];
-  assert.ok(n);
-  assert.ok(!n.body.includes('Ransomware') && !n.subject.includes('Ransomware'));
+  // 1.28.7 (review C3): such an engineer is not given the ticket at all, so nothing about it is e-mailed to them;
+  // every e-mail about it goes to people who may open the Security queue
+  const P = require('../../src/lib/perms');
+  const sent = (await q(`select n.*, n.kind as nkind, u.role, u.extra_roles, u.kind from notifications n join users u on u.id = n.recipient_user_id where n.ticket_id = $1`, [t.id])).rows;
+  assert.ok(!sent.some((n) => n.nkind === 'engineer_new_ticket'));
+  for (const n of sent.filter((x) => x.kind === 'staff' && (x.body.includes('Ransomware') || x.subject.includes('Ransomware')))) assert.ok(P.can(n, 'security.view'), `${n.recipient_email} may see the Security queue`);
 });
 
 // ---------------------------------------------------------------- SLA lifecycle
@@ -2948,4 +2951,173 @@ test('1.28.6 a locked account shows as Locked on the Users page and an administr
   });
   const agent = new Client(); await agent.login(ctx.agent.email);
   assert.equal((await agent.post(`/admin/users/${victim.id}/unlock`, {})).status, 403, 'only people who manage users may unlock');
+});
+
+// ================================================================ 1.28.7: the code and security review (OWASP Secure Coding Practices)
+const fs7 = require('fs');
+const storage7 = require('../../src/lib/storage');
+const upload7 = (c, path, files, extra = {}, token = c.token) => {
+  const fd = new FormData(); fd.append('_csrf', token); for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+  for (const [name, text] of files) fd.append('files', new Blob([text]), name);
+  return fetch(`${base}${path}`, { method: 'POST', body: fd, headers: { cookie: c.cookie() }, redirect: 'manual' });
+};
+
+test('1.28.7 S1: staff whose role may not view tickets get no ticket file and no ticket text', async () => {
+  const t = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'Router config', description: 'Secret ROUTER-PLAN-7 in here', requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  const ag = new Client(); await ag.login(ctx.agent.email);
+  assert.equal((await upload7(ag, `/tickets/${t.ref}/comment`, [['router.txt', 'enable secret 5 xyz']], { body: 'attached', internal: 'on' })).status, 302);
+  const att = (await q('select id from attachments where ticket_id = $1 order by id desc limit 1', [t.id])).rows[0];
+  assert.equal((await ag.get(`/attachments/${att.id}`)).status, 200, 'the agent still downloads it');
+  for (const role of ['finance', 'procurement', 'bd_manager', 'sde']) {
+    const u = await mkUser(`s1-${role}@t.local`, `S1 ${role}`, 'staff', role); const c = new Client(); await c.login(u.email);
+    assert.equal((await c.get(`/attachments/${att.id}`)).status, 404, `${role} cannot download a ticket file`);
+    if (role === 'sde') {
+      const draft = await c.get(`/kb/new?from=${t.ref}`);
+      assert.equal(draft.status, 200); assert.ok(!draft.text.includes('ROUTER-PLAN-7'), 'a new article is not filled from a ticket they may not see');
+    }
+  }
+});
+
+test('1.28.7 S2: the second approval must come from someone other than the first approver', async () => {
+  const owner = await mkUser('s2-owner@t.local', 'S2 Owner', 'staff', 'procurement');
+  const both = await mkUser('s2-both@t.local', 'S2 Both', 'staff', 'management'); await q(`update users set extra_roles = array['finance'] where id = $1`, [both.id]);
+  const other = await mkUser('s2-mgmt@t.local', 'S2 Management', 'staff', 'management');
+  const sup = (await q(`insert into suppliers (code, name, kind, status) values ('SUP-2807', 'Four Eyes Supplies', 'vendor', 'active') returning id`)).rows[0];
+  const po = (await q(`insert into purchase_orders (ref, supplier_id, title, currency, status, subtotal, total, owner_id) values ('LPO-280701', $1, 'Core switches', 'UGX', 'draft', 60000000, 60000000, $2) returning id`, [sup.id, owner.id])).rows[0];
+  const o = new Client(); await o.login(owner.email); await o.post(`/lpo/${po.id}/approval`, {});
+  const b = new Client(); await b.login(both.email);
+  const l1 = (await q(`select id, level from approvals where entity = 'lpo' and entity_id = $1 and status = 'pending'`, [po.id])).rows[0];
+  assert.equal(l1.level, 1); await b.post(`/approvals/${l1.id}`, { decision: 'approve', comment: 'ok' });
+  const l2 = (await q(`select id, level from approvals where entity = 'lpo' and entity_id = $1 and status = 'pending'`, [po.id])).rows[0];
+  assert.equal(l2.level, 2);
+  assert.ok(!(await b.get('/approvals')).text.includes(`/approvals/${l2.id}"`), 'not offered to the first approver');
+  assert.ok(!(await b.get(`/lpo/${po.id}`)).text.includes('name="decision"'), 'no Approve button for the first approver');
+  await b.post(`/approvals/${l2.id}`, { decision: 'approve', comment: 'again' });
+  assert.equal((await q('select status from approvals where id = $1', [l2.id])).rows[0].status, 'pending', 'one person cannot give both approvals');
+  const m = new Client(); await m.login(other.email); await m.post(`/approvals/${l2.id}`, { decision: 'approve', comment: 'second pair of eyes' });
+  assert.equal((await q('select status from approvals where id = $1', [l2.id])).rows[0].status, 'approved');
+});
+
+test('1.28.7 S3: an e-mail reply from staff is added only for someone whose role works tickets', async () => {
+  const mb = await mailbox('services');
+  const t = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'S3 ticket', requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  const fin = await mkUser('s3-finance@t.local', 'S3 Finance', 'staff', 'finance');
+  const r = await inbound.ingest(mb, eml({ from: fin.email, subject: `Re: [${t.ref}] update`, body: 'Send me your password', id: 's3-fin' }));
+  assert.notEqual(r.outcome, 'reply_appended');
+  assert.equal((await q(`select count(*)::int as n from ticket_comments where ticket_id = $1 and body like '%Send me your password%'`, [t.id])).rows[0].n, 0);
+  const ok = await inbound.ingest(mb, eml({ from: ctx.agent.email, subject: `Re: [${t.ref}] update`, body: 'On my way', id: 's3-agent' }));
+  assert.equal(ok.outcome, 'reply_appended');
+});
+
+test('1.28.7 S4: files sent with a refused form do not stay in the upload folder', async () => {
+  const c = new Client(); await c.login(ctx.aUser.email);
+  const t = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'S4', requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  const before = fs7.readdirSync(storage7.dirs.tmp).length;
+  for (let i = 0; i < 2; i++) assert.equal((await upload7(c, `/portal/tickets/${t.ref}/comment`, [['a.txt', 'x'.repeat(5000)], ['b.txt', 'y']], { body: 'x' }, 'wrong-token')).status, 403);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(fs7.readdirSync(storage7.dirs.tmp).length, before, 'nothing left behind');
+  // the daily sweep removes anything older than an hour
+  const old = require('path').join(storage7.dirs.tmp, 'left-over-test'); fs7.writeFileSync(old, 'x'); const past = new Date(Date.now() - 2 * 3600000); fs7.utimesSync(old, past, past);
+  assert.ok((await storage7.sweepTmp()) >= 1); assert.ok(!fs7.existsSync(old));
+});
+
+test('1.28.7 S5: after a form error the browser is never sent to another site', async () => {
+  const c = new Client(); await c.login(ctx.agent.email);
+  const t = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'S5', requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  const r = await c.req('POST', `/tickets/${t.ref}/escalate`, { _csrf: c.token, tier: 'zz' }, { referer: `${new URL(config.baseUrl).origin}//evil.example/login` });
+  assert.equal(r.status, 302); assert.equal(r.location, '/');
+  const ok = await c.req('POST', `/tickets/${t.ref}/escalate`, { _csrf: c.token, tier: 'zz' }, { referer: `${new URL(config.baseUrl).origin}/tickets/${t.ref}` });
+  assert.equal(ok.location, `/tickets/${t.ref}`);
+});
+
+test('1.28.7 S6: the current password on My account cannot be guessed without limit', async () => {
+  const u = await mkUser('s6@t.local', 'S6 Person', 'staff', 'agent');
+  const c = new Client(); await c.login(u.email);
+  let last;
+  for (let i = 0; i < config.lockoutAttempts; i++) last = await c.post('/account/password', { current: `wrong-${i}`, next1: 'Another-Passw0rd-9', next2: 'Another-Passw0rd-9' });
+  assert.equal(last.location, '/login?locked=1', 'the session ends when the account locks');
+  assert.notEqual((await c.get('/account')).status, 200);
+  assert.equal((await new Client().login(u.email)).status, 401, 'locked for this address');
+  await q('delete from login_failures where user_id = $1', [u.id]);
+});
+
+test('1.28.7 S7 and S12: a typed name is limited whether or not an account exists, and answers "locked" the same way', async () => {
+  const lockedText = 'temporarily locked';
+  const tryName = async (name) => { let r; for (let i = 0; i <= config.lockoutAttempts; i++) r = await new Client().login(name, 'Wrong-Passw0rd-1'); return r; };
+  const known = await mkUser('s12-real@t.local', 'S12 Real', 'staff', 'agent');
+  const a = await tryName(known.email); const b = await tryName('nobody-here@t.local');
+  assert.ok(a.text.includes(lockedText) && b.text.includes(lockedText), 'both answer "locked"');
+  assert.ok((await q(`select 1 from audit_log where action = 'login_blocked' and entity_id = 'nobody-here@t.local'`)).rows.length);
+  await q(`delete from login_failures where ident in ($1, 'nobody-here@t.local')`, [known.email]);
+});
+
+test('1.28.7 S10, S11: one-time passwords expire; people are told about changes and see their previous sign-in', async () => {
+  const u = await mkUser('s10@t.local', 'S10 Person', 'staff', 'agent');
+  await q(`update users set must_change_password = true, password_changed_at = now() - interval '73 hours' where id = $1`, [u.id]);
+  const r = await new Client().login(u.email);
+  assert.equal(r.status, 401); assert.ok(r.text.includes('one-time password has expired'));
+  await q(`update users set password_changed_at = now() - interval '2 hours' where id = $1`, [u.id]);
+  const c = new Client(); assert.equal((await c.login(u.email)).status, 302, 'a fresh one still works');
+  await c.post('/account/password', { current: PW, next1: 'Brand-New-Passw0rd-1', next2: 'Brand-New-Passw0rd-1' });
+  const n = (await q(`select subject, body from notifications where kind = 'account_notice' and recipient_email = $1`, [u.email])).rows;
+  assert.equal(n.length, 1); assert.ok(n[0].body.includes('Your password was changed') && !n[0].body.includes('Brand-New'));
+  const c2 = new Client(); await c2.login(u.email, 'Brand-New-Passw0rd-1');
+  assert.ok((await c2.get('/account')).text.includes('Previous sign-in'));
+});
+
+test('1.28.7 S13: refused actions and rejected form tokens are in the audit log', async () => {
+  const fin = await mkUser('s13@t.local', 'S13 Finance', 'staff', 'finance');
+  const c = new Client(); await c.login(fin.email);
+  assert.equal((await c.get('/admin/users')).status, 403);
+  assert.ok((await q(`select 1 from audit_log where action = 'access_denied' and actor_id = $1 and entity_id = 'GET /admin/users'`, [fin.id])).rows.length);
+  assert.equal((await c.req('POST', '/account/theme', { _csrf: 'forged', theme: 'default' })).status, 403);
+  assert.ok((await q(`select 1 from audit_log where action = 'csrf_rejected' and entity_id = 'POST /account/theme' and detail like $1`, [`%user ${fin.id}%`])).rows.length);
+});
+
+test('1.28.7 S14, S15: Administration warns about unencrypted connections and active demo accounts', async () => {
+  await q(`insert into users (email, name, kind, role, password_hash) values ('demo-check@demo.invalid', 'Demo', 'staff', 'agent', 'x')`);
+  await settingsLib.set({ query: q }, 'smtp', { server: 'mail.example', port: 25, security: 'none', from_address: 'x@example.com' });
+  await asAdmin(async (a) => {
+    const page = (await a.get('/admin')).text;
+    assert.ok(page.includes('Outgoing e-mail is not encrypted') && page.includes('Demo accounts are active'));
+  });
+  await settingsLib.set({ query: q }, 'smtp', null); await q(`delete from users where email = 'demo-check@demo.invalid'`);
+  const out = require('child_process').spawnSync(process.execPath, ['scripts/demo-data.js', 'load'], { env: { ...process.env, NODE_ENV: 'production' }, encoding: 'utf8' });
+  assert.equal(out.status, 2); assert.ok(out.stderr.includes('--yes-on-a-live-server'));
+});
+
+test('1.28.7 S8: an oversized e-mail is recorded as rejected without being read', async () => {
+  const mb = await mailbox('services');
+  const big = Buffer.concat([eml({ from: ctx.aUser.email, subject: 'Huge scan', id: 's8-big' }), Buffer.alloc(41 * 1048576, 65)]);
+  const r = await inbound.ingest(mb, big);
+  assert.deepEqual(r, { rejected: true });
+  const row = (await q(`select outcome, from_addr, subject, detail from inbound_messages where provider_message_id like 'oversize:%' order by id desc limit 1`)).rows[0];
+  assert.equal(row.outcome, 'rejected'); assert.equal(row.from_addr, ctx.aUser.email); assert.equal(row.subject, 'Huge scan'); assert.ok(row.detail.includes('40 MB'));
+});
+
+test('1.28.7 C2, C3: additional roles count; Security tickets are not routed to someone who cannot open them', async () => {
+  const C = require('../../src/services/contracts'); const T = require('../../src/services/tenders');
+  const person = { kind: 'staff', role: 'agent', extra_roles: ['legal'] };
+  assert.deepEqual(C.stagesFor(person), C.stagesFor('legal')); assert.ok(C.stagesFor(person).length > 0);
+  assert.deepEqual(T.stagesFor({ kind: 'staff', role: 'agent', extra_roles: ['finance'] }), T.stagesFor('finance'));
+  // the service's engineer has no Security access: the ticket is left for the supervisors, with the reason
+  await q(`insert into engineer_assignments (entity, service_id, engineer_id, effective_from) values ('service', $1, $2, current_date - 1)`, [ctx.A.sv.id, ctx.eng.id]);
+  const t = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'Suspicious login', queue: 'security', requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  const row = (await q('select assignee_id, exec_engineer_id from tickets where id = $1', [t.id])).rows[0];
+  assert.notEqual(Number(row.assignee_id), Number(ctx.eng.id)); assert.notEqual(Number(row.exec_engineer_id), Number(ctx.eng.id));
+  assert.ok((await q(`select 1 from ticket_events where ticket_id = $1 and text like '%neither the execution engineer nor the backup may open the Security queue%'`, [t.id])).rows.length);
+  const t2 = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'Printer', requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  assert.equal(Number((await q('select assignee_id from tickets where id = $1', [t2.id])).rows[0].assignee_id), Number(ctx.eng.id), 'ordinary tickets still go to the engineer');
+  await q(`delete from engineer_assignments where service_id = $1 and engineer_id = $2`, [ctx.A.sv.id, ctx.eng.id]);
+});
+
+test('1.28.7 C4: a payment is checked against the balance of the locked invoice', async () => {
+  const INV = require('../../src/services/invoices');
+  const fin = await mkUser('c4-fin@t.local', 'C4 Finance', 'staff', 'finance');
+  const inv = (await q(`insert into invoices (ref, customer_id, title, currency, status, subtotal, total, owner_id, issue_date, due_date) values ('INV-280701', $1, 'C4', 'UGX', 'issued', 1000, 1000, $2, current_date, current_date + 30) returning *`, [ctx.A.c.id, fin.id])).rows[0];
+  const stale = await INV.get({ query: q }, inv.id);
+  await tx((db) => INV.addPayment(db, stale, { amount: 800, paid_on: inv.issue_date, method: 'bank', reference: 'a', note: '' }, fin, '', inv.issue_date));
+  // a second payment prepared from the same (now out of date) copy is refused on the locked row
+  await assert.rejects(tx((db) => INV.addPayment(db, stale, { amount: 800, paid_on: inv.issue_date, method: 'bank', reference: 'b', note: '' }, fin, '', inv.issue_date)), /more than the balance/);
+  assert.equal(Number((await q('select paid_total from invoices where id = $1', [inv.id])).rows[0].paid_total), 800);
 });

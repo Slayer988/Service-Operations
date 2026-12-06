@@ -73,7 +73,18 @@ async function readRaw(name) {
   return fsp.readFile(path.join(dirs.mail, name));
 }
 async function removeTmp(files) {
-  for (const f of files || []) await fsp.unlink(f.path).catch(() => {});
+  for (const f of files || []) if (f && f.path) await fsp.unlink(f.path).catch(() => {});
+}
+/** Upload files older than an hour that no request is using any more (the daily job). Returns how many were removed. */
+async function sweepTmp(maxAgeMs = 3600000) {
+  ensureDirs();
+  let n = 0;
+  for (const name of await fsp.readdir(dirs.tmp).catch(() => [])) {
+    const f = path.join(dirs.tmp, name);
+    const st = await fsp.stat(f).catch(() => null);
+    if (st && st.isFile() && Date.now() - st.mtimeMs > maxAgeMs) { await fsp.unlink(f).catch(() => {}); n += 1; }
+  }
+  return n;
 }
 
 /** Remove a stored attachment or original e-mail from disk (retention). Missing files are not an error. */
@@ -82,4 +93,4 @@ async function removeStored(name) {
   await fsp.unlink(file).catch(() => {});
 }
 
-module.exports = { executableKind, dirs, ensureDirs, storeFile, attachmentPath, saveRaw, readRaw, removeTmp, removeStored, safeName };
+module.exports = { sweepTmp, executableKind, dirs, ensureDirs, storeFile, attachmentPath, saveRaw, readRaw, removeTmp, removeStored, safeName };

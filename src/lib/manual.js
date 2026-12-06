@@ -53,7 +53,7 @@ function sections(user) {
     {
       id: 'account', title: 'Your account, password and two-step verification', who: 'all',
       blocks: [
-        { p: 'Open **My account** from the menu under your name.' },
+        { p: 'Open **My account** from the menu under your name. It shows when you last signed in before this time, and how many failed sign-in attempts there were on your account since then: if that was not you, tell your administrator.' },
         { h: 'Changing your password' },
         { p: 'Type the current password, then the new one twice. A new password must be at least 12 characters and mix three of: lower case, upper case, numbers and symbols.' + (staff ? ' If your account comes from Active Directory the password is changed in Windows, not here.' : '') },
         { h: 'Turning on two-step verification' },
@@ -543,6 +543,7 @@ function sections(user) {
         ] },
         { list: [
           '**Nobody approves their own** quote or order: not the person who asked and not its owner. A platform administrator can approve anything except their own.',
+          '**Two approvals need two people.** Whoever gave the first approval cannot give the second as well, even when their roles would allow it; the second request is not shown to them.',
           '**The defaults**: quotes need approval at **UGX 20,000,000** or **USD 5,000** and above, or with a discount of **10%** or more (a quote in another currency always needs it); finance, management or a department head approves. Every LPO is approved by finance or a department head; at **UGX 50,000,000** or **USD 13,000** and above management approves as well.',
           'An administrator changes all of this in **Settings**, **Approvals**: the limits per currency, the discount, who approves, and whether approval is on at all.',
           'Every request and decision is written to the item\'s history and the audit log. **Approvals**, **What you asked for** shows where your own requests stand.',
@@ -594,8 +595,8 @@ function sections(user) {
           '**Additional roles** (under the role): tick any other roles the person also does, for example a service manager who also raises purchase orders, then Save. They may do what any of their roles allows. Platform administrator is always a main role. Every change is in the audit log.',
           '**Active**: untick to block someone. **Available**: untick when a person is away so tickets skip them.',
           '**Locked** appears under Active when someone has been locked out by too many wrong passwords or two-step codes (the lock also ends by itself after a quarter of an hour). Press **Unlock** to let them try again at once; their password and two-step set-up are kept.',
-          '**Reset password** gives a one-time password for a local account. The person must replace it at their first sign-in. For an Active Directory account the password is changed in Windows.',
-          '**Security checks** at the top of Administration warn about weak settings: virus scanning off, the site not on HTTPS, e-mail senders trusted without confirmation, administrators without two-step verification, an access review that is due.',
+          '**Reset password** gives a one-time password for a local account. The person must replace it at their first sign-in, and it stops working after 72 hours (Settings, Security: *A one-time password works for*). They also get an e-mail saying their password was reset; it never contains the password. For an Active Directory account the password is changed in Windows.',
+          '**Security checks** at the top of Administration warn about weak settings: virus scanning off, the site not on HTTPS, outgoing e-mail or Active Directory without encryption, a mail server certificate that is not checked, demo accounts still active, e-mail senders trusted without confirmation, administrators without two-step verification, an access review that is due.',
           '**Reset** next to Two-step shows where someone has two-step verification on. Use it when a phone is lost: it switches it off, ends their sessions and is written to the audit log. Roles that must use two-step set it up again at the next sign-in.',
         ] },
         { h: 'Roles and access' },

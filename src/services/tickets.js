@@ -250,11 +250,13 @@ async function routeEngineer(db, ticket) {
   let chosen = null; let outcome = 'unassigned';
   if (a) {
     const ids = [a.engineer_id, a.backup_id].filter(Boolean);
-    const users = (await db.query('select id, name, email, kind, role, active, available from users where id = any($1)', [ids])).rows;
+    const users = (await db.query('select id, name, email, kind, role, extra_roles, active, available from users where id = any($1)', [ids])).rows;
     const byId = Object.fromEntries(users.map((u) => [u.id, u]));
-    const usable = (u) => u && u.active && u.available && u.kind === 'staff';
+    // a Security ticket only goes to someone who may open it (1.28.7, review C3); otherwise the supervisors are told
+    const usable = (u) => u && u.active && u.available && u.kind === 'staff' && (ticket.queue !== 'security' || perms.can(u, 'security.view'));
     if (usable(byId[a.engineer_id])) { chosen = byId[a.engineer_id]; outcome = 'primary'; }
     else if (usable(byId[a.backup_id])) { chosen = byId[a.backup_id]; outcome = 'backup'; }
+    else if (ticket.queue === 'security' && ids.some((id) => { const x = byId[id]; return x && x.active && x.available && x.kind === 'staff'; })) outcome = 'no_security_access';
     else outcome = 'none_available';
   }
 
@@ -273,6 +275,7 @@ async function routeEngineer(db, ticket) {
   if (outcome !== 'primary') {
     const why = { unassigned: 'No execution engineer is configured for this service or contract.',
       none_available: 'The execution engineer and backup are inactive or unavailable.',
+      no_security_access: 'This is a Security ticket and neither the execution engineer nor the backup may open the Security queue.',
       backup: 'The primary execution engineer is inactive or unavailable; the backup was used.' }[outcome];
     await event(db, ticket.id, null, 'engineer_routing', why, true);
     for (const s of await notifications.supervisors(db, ticket.queue)) {
@@ -288,6 +291,8 @@ async function routeEngineer(db, ticket) {
 
 // ---------------------------------------------------------------- visibility and lookup
 async function getVisible(db, user, ref) {
+  // 1.28.7 (review S1): staff whose role may not view tickets get no ticket here, so no page, file or draft can show one
+  if (!user || (user.kind === 'staff' && !perms.can(user, 'ticket.view'))) return null;
   const params = [String(ref).toUpperCase()];
   const vis = perms.ticketVisibility(user, params, 't');
   const r = await db.query(`select t.id from tickets t where t.ref = $1 and (${vis})`, params);
@@ -420,7 +425,7 @@ async function notifyStatus(db, t, newStatus, actor) {
     });
   }
   if (actor && actor.kind === 'customer' && t.assignee_id && ['open', 'closed'].includes(newStatus)) {
-    const a = (await db.query('select id, email, name, kind, role from users where id = $1 and active', [t.assignee_id])).rows[0];
+    const a = (await db.query('select id, email, name, kind, role, extra_roles from users where id = $1 and active', [t.assignee_id])).rows[0];
     if (a) {
       await notifications.enqueue(db, {
         kind: 'ticket_update', ticketId: t.id, to: a, subject: `[${t.ref}] Customer ${newStatus === 'open' ? 'reopened' : 'confirmed resolution of'} the ticket`,
@@ -491,7 +496,7 @@ async function addComment(db, ticket, { author, authorLabel = '', body, internal
       });
     } else if (!isStaff) {
       const targets = [t.assignee_id, t.exec_engineer_id].filter(Boolean);
-      const users = (await db.query('select id, email, name, kind, role from users where id = any($1) and active', [[...new Set(targets)]])).rows;
+      const users = (await db.query('select id, email, name, kind, role, extra_roles from users where id = any($1) and active', [[...new Set(targets)]])).rows;
       for (const u of users) {
         await notifications.enqueue(db, {
           kind: 'ticket_comment', ticketId: t.id, to: u, subject: `[${t.ref}] Customer replied: ${t.subject}`.slice(0, 200),
@@ -506,7 +511,7 @@ async function addComment(db, ticket, { author, authorLabel = '', body, internal
 async function assign(db, ticket, assigneeId, actor) {
   let a = null;
   if (assigneeId) {
-    a = (await db.query(`select id, name, email, kind, role from users where id = $1 and kind = 'staff' and active`, [assigneeId])).rows[0];
+    a = (await db.query(`select id, name, email, kind, role, extra_roles from users where id = $1 and kind = 'staff' and active`, [assigneeId])).rows[0];
     if (!a) throw new UserError('Choose an active member of staff.');
     if (ticket.queue === 'security' && !perms.can(a, 'security.view')) throw new UserError('That person does not have access to the Security queue.');
   }

@@ -23,7 +23,8 @@ const DEFAULT_TYPES = ['Service agreement', 'Maintenance contract', 'Support con
 
 /** Which review stages a role may record (a platform administrator or contract manager may record any). */
 const STAGE_BY_ROLE = { legal: ['legal'], finance: ['finance'], management: ['management'], dept_head: ['department'], platform_admin: Object.keys(REVIEW_STAGES), contract_manager: Object.keys(REVIEW_STAGES) };
-const stagesFor = (role) => STAGE_BY_ROLE[role] || [];
+// a person (or a role name): the review stages of their main role and of their additional roles (1.28.7, review C2)
+const stagesFor = (who) => [...new Set((typeof who === 'string' ? [who] : require('../lib/perms').rolesOf(who)).flatMap((r) => STAGE_BY_ROLE[r] || []))];
 
 /**
  * The status a contract should have today (CM-015). Suspended / terminated / closed are only changed by a person; "Renewal in Progress"
@@ -256,7 +257,7 @@ async function addAmendment(db, actor, contractId, b, ip) {
 // ---------------------------------------------------------------- review and authorisation (CM-014)
 async function addReview(db, actor, contractId, b, ip) {
   const stage = u.oneOf(b.stage, Object.keys(REVIEW_STAGES));
-  if (!stage || !stagesFor(actor.role).includes(stage)) throw new UserError('You cannot record that review stage with your role.', 403);
+  if (!stage || !stagesFor(actor).includes(stage)) throw new UserError('You cannot record that review stage with your role.', 403);
   const decision = u.oneOf(b.decision, Object.keys(REVIEW_DECISIONS));
   if (!decision) throw new UserError('Choose a decision.');
   const comment = u.str(b.comment, 1000);
@@ -277,12 +278,12 @@ function reviewSummary(rows) {
 // ---------------------------------------------------------------- notifications and the daily job (CM-009)
 async function recipients(db, c) {
   const out = new Map();
-  if (c.owner_id) { const o = (await db.query('select id, email, name, kind, role from users where id = $1 and active', [c.owner_id])).rows[0]; if (o) out.set(o.email.toLowerCase(), o); }
+  if (c.owner_id) { const o = (await db.query('select id, email, name, kind, role, extra_roles from users where id = $1 and active', [c.owner_id])).rows[0]; if (o) out.set(o.email.toLowerCase(), o); }
   for (const x of (await db.query(`select u.id, u.email, u.name, u.kind, u.role from contract_contacts cc join users u on u.id = cc.user_id where cc.contract_id = $1 and u.active and u.kind = 'staff'`, [c.id])).rows) out.set(x.email.toLowerCase(), x);
   for (const e of c.extra_emails || []) if (!out.has(e.toLowerCase())) out.set(e.toLowerCase(), { email: e, name: e, kind: 'staff' });
   return [...out.values()];
 }
-const managers = async (db) => (await db.query(`select id, email, name, kind, role from users where kind = 'staff' and active and (role in ('platform_admin','contract_manager') or extra_roles && array['platform_admin','contract_manager']::text[])`)).rows;
+const managers = async (db) => (await db.query(`select id, email, name, kind, role, extra_roles from users where kind = 'staff' and active and (role in ('platform_admin','contract_manager') or extra_roles && array['platform_admin','contract_manager']::text[])`)).rows;
 
 function mailBody(c, left, extra) {
   const cfg = require('../config');
@@ -337,7 +338,7 @@ async function runSchedule(db, today = new Date()) {
       where o.status in ('open','in_progress') and o.due_date is not null and o.due_date <= $1::date + 7 and c.status not in ('terminated','closed')`, [day])).rows;
   for (const o of obs) {
     const uid = o.responsible_id || o.owner_id; if (!uid) continue;
-    const p = (await db.query('select id, email, name, kind, role from users where id = $1 and active', [uid])).rows[0]; if (!p) continue;
+    const p = (await db.query('select id, email, name, kind, role, extra_roles from users where id = $1 and active', [uid])).rows[0]; if (!p) continue;
     const overdue = u.dayDiff(day, o.due_date) < 0;
     const id = await notifications.enqueue(db, { kind: 'contract_obligation', contractId: o.cid, to: p, dedupeKey: `ob:${o.id}:${overdue ? 'over' : 'soon'}:${overdue ? week : ''}:${p.id}`,
       subject: `${overdue ? 'Overdue' : 'Due soon'}: ${o.title} (${o.reference})`, body: `${OBLIGATION_KINDS[o.kind]} "${o.title}" on contract ${o.reference} is ${overdue ? 'overdue' : 'due'} (${String(o.due_date).slice(0, 10)}).\n\nOpen the contract: ${require('../config').baseUrl}/contracts/${o.cid}\n` });
@@ -348,7 +349,7 @@ async function runSchedule(db, today = new Date()) {
     `select p.*, c.reference, c.owner_id, c.id as cid, c.currency from contract_payments p join contracts c on c.id = p.contract_id
       where p.status <> 'paid' and p.due_date <= $1::date + 7 and c.status not in ('terminated','closed') and c.owner_id is not null`, [day])).rows;
   for (const p of pays) {
-    const o = (await db.query('select id, email, name, kind, role from users where id = $1 and active', [p.owner_id])).rows[0]; if (!o) continue;
+    const o = (await db.query('select id, email, name, kind, role, extra_roles from users where id = $1 and active', [p.owner_id])).rows[0]; if (!o) continue;
     const overdue = u.dayDiff(day, p.due_date) < 0;
     const id = await notifications.enqueue(db, { kind: 'contract_payment', contractId: p.cid, to: o, dedupeKey: `pay:${p.id}:${overdue ? week : 'soon'}:${o.id}`,
       subject: `Payment ${overdue ? 'overdue' : 'due'}: ${p.reference} ${p.currency} ${p.amount}`, body: `A payment of ${p.currency} ${p.amount} on contract ${p.reference} is ${overdue ? 'overdue' : 'due'} (${String(p.due_date).slice(0, 10)}).\n\nOpen the contract: ${require('../config').baseUrl}/contracts/${p.cid}\n` });

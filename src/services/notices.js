@@ -38,7 +38,7 @@ function read(b, kind) {
 
 /** Contacts to e-mail: each affected customer's administrators (and, for an incident, the person who reported the linked ticket). */
 async function recipients(db, n) {
-  const rows = (await db.query(`select id, name, email, kind, role from users where kind = 'customer' and active and role = 'customer_admin' and ($1 or customer_id = any($2))`,
+  const rows = (await db.query(`select id, name, email, kind, role, extra_roles from users where kind = 'customer' and active and role = 'customer_admin' and ($1 or customer_id = any($2))`,
     [n.all_customers, n.customer_ids])).rows;
   if (n.ticket_id) { const t = (await db.query(`select u.id, u.name, u.email, u.kind, u.role from tickets t join users u on u.id = t.requester_id where t.id = $1 and u.active`, [n.ticket_id])).rows[0]; if (t) rows.push(t); }
   const seen = new Set(); return rows.filter((r) => r.email && !seen.has(r.email.toLowerCase()) && seen.add(r.email.toLowerCase()));

@@ -28,7 +28,7 @@ DOMAIN=""; TLS=1; CERT_IN=""; KEY_IN=""; ADMIN_EMAIL=""; ADMIN_NAME=""; TZONE="A
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="${2:-}"; shift 2;;
-    --no-tls) TLS=0; shift;;
+    --no-tls) TLS=0; echo "WARNING: --no-tls serves the site over plain HTTP: passwords and sessions cross the network readable. Use it for testing only." >&2; shift;;
     --cert) CERT_IN="${2:-}"; shift 2;;
     --key) KEY_IN="${2:-}"; shift 2;;
     --admin-email) ADMIN_EMAIL="${2:-}"; shift 2;;

@@ -35,7 +35,8 @@ const REVIEW_STAGES = { technical: 'Technical review', commercial: 'Commercial r
 const REVIEW_DECISIONS = { approved: 'Approved', changes_requested: 'Changes requested', rejected: 'Rejected' };
 const STAGE_BY_ROLE = { technical_team: ['technical'], sde: ['technical'], finance: ['commercial'], bd_manager: ['commercial'], management: ['management'], dept_head: ['management', 'technical'],
   service_manager: ['technical', 'commercial', 'management'], platform_admin: ['technical', 'commercial', 'management'] };
-const stagesFor = (role) => STAGE_BY_ROLE[role] || [];
+// a person (or a role name): the review stages of their main role and of their additional roles (1.28.7, review C2)
+const stagesFor = (who) => [...new Set((typeof who === 'string' ? [who] : require('../lib/perms').rolesOf(who)).flatMap((r) => STAGE_BY_ROLE[r] || []))];
 const EVAL_KINDS = { stage: 'Evaluation stage', clarification: 'Clarification request', score: 'Score / result' };
 const DEFAULT_TYPES = ['RFP', 'RFQ', 'RFI', 'EOI', 'Other'];
 const MEMBER_ROLES = { bid_manager: 'Bid manager', technical: 'Technical', finance: 'Finance', legal: 'Legal', sde: 'Service delivery engineer', other: 'Other' };
@@ -209,7 +210,7 @@ async function removeMember(db, tenderId, userId, actor) {
 }
 async function addReview(db, tenderId, b, actor) {
   const stage = u.oneOf(b.stage, Object.keys(REVIEW_STAGES));
-  if (!stage || !stagesFor(actor.role).includes(stage)) throw new UserError('You cannot record that review with your role.', 403);
+  if (!stage || !stagesFor(actor).includes(stage)) throw new UserError('You cannot record that review with your role.', 403);
   const decision = u.oneOf(b.decision, Object.keys(REVIEW_DECISIONS));
   if (!decision) throw new UserError('Choose a decision.');
   const comment = u.str(b.comment, 1000);
@@ -250,11 +251,11 @@ async function runSchedule(db, now = new Date(), timezone = config.timezone) {
   const cfg = await listSettings(db);
   const rows = (await db.query(
     `select t.*, (select count(*)::int from tender_tasks k where k.tender_id = t.id and k.done_at is null) as open_tasks from tenders t where t.status = any($1)`, [PRE_SUBMISSION])).rows;
-  const supervisors = (await db.query(`select id, email, name, kind, role from users where kind = 'staff' and active and (role in ('service_manager','platform_admin','bid_manager') or extra_roles && array['service_manager','platform_admin','bid_manager']::text[])`)).rows;
+  const supervisors = (await db.query(`select id, email, name, kind, role, extra_roles from users where kind = 'staff' and active and (role in ('service_manager','platform_admin','bid_manager') or extra_roles && array['service_manager','platform_admin','bid_manager']::text[])`)).rows;
   let sent = 0;
   for (const t of rows) {
     const people = new Map();
-    const get = async (uid) => (await db.query(`select id, email, name, kind, role from users where id = $1 and active`, [uid])).rows[0];
+    const get = async (uid) => (await db.query(`select id, email, name, kind, role, extra_roles from users where id = $1 and active`, [uid])).rows[0];
     const owner = await get(t.owner_id); if (owner) people.set(owner.id, owner);
     for (const m of (await db.query(`select u.id, u.email, u.name, u.kind, u.role from tender_members m join users u on u.id = m.user_id where m.tender_id = $1 and u.active`, [t.id])).rows) people.set(m.id, m);
     for (const a of (await db.query(`select distinct u.id, u.email, u.name, u.kind, u.role from tender_tasks k join users u on u.id = k.assignee_id where k.tender_id = $1 and k.done_at is null and u.active and u.kind = 'staff'`, [t.id])).rows) people.set(a.id, a);
@@ -276,7 +277,7 @@ async function runSchedule(db, now = new Date(), timezone = config.timezone) {
     `select k.id, k.title, k.due_at, t.id as tid, t.ref, t.title as ttitle, k.assignee_id from tender_tasks k join tenders t on t.id = k.tender_id
       where k.done_at is null and k.assignee_id is not null and k.due_at is not null and k.due_at <= $1::timestamptz + interval '2 days' and t.status = any($2)`, [now, ACTIVE])).rows;
   for (const k of items) {
-    const p = (await db.query(`select id, email, name, kind, role from users where id = $1 and active`, [k.assignee_id])).rows[0]; if (!p) continue;
+    const p = (await db.query(`select id, email, name, kind, role, extra_roles from users where id = $1 and active`, [k.assignee_id])).rows[0]; if (!p) continue;
     const overdue = new Date(k.due_at).getTime() < now.getTime();
     const day = Math.floor(now.getTime() / 86400000);
     if (await notifications.enqueue(db, { kind: 'tender_task', tenderId: k.tid, to: p, dedupeKey: `ttask:${k.id}:${overdue ? `over:${day}` : 'soon'}:${p.id}`,

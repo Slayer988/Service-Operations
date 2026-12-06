@@ -57,6 +57,13 @@ const SELECT = `select i.*, c.name as customer_name, c.code as customer_code, c.
                   from invoices i join customers c on c.id = i.customer_id join users ow on ow.id = i.owner_id left join users ib on ib.id = i.issued_by
                   left join contracts ct on ct.id = i.contract_id left join projects p on p.id = i.project_id left join quotes qu on qu.id = i.quote_id`;
 
+/** The record as it is now, locked until the transaction ends: every change starts from this, never from a copy read earlier (1.28.7, review C4). */
+async function lock(db, id) {
+  const r = (await db.query(`${SELECT} where i.id = $1 for update of i`, [id])).rows[0];
+  if (!r) throw new UserError('It no longer exists.', 404);
+  return r;
+}
+
 async function get(db, id) { return id ? (await db.query(`${SELECT} where i.id = $1`, [id])).rows[0] || null : null; }
 async function lines(db, id) { return (await db.query('select * from invoice_lines where invoice_id = $1 order by position, id', [id])).rows; }
 async function payments(db, id) {
@@ -69,9 +76,11 @@ async function addEvent(db, id, actor, text) {
   await db.query('insert into invoice_events (invoice_id, actor_id, text) values ($1,$2,$3)', [id, actor ? actor.id : null, String(text).slice(0, 2000)]);
 }
 /** What this invoice billed: contract instalments and time entries (grouped per ticket). */
+// the subject of a Security-queue ticket only for those who may see that queue (audit H2); a link to the ticket only for those who may open it
+const notSecret = (user) => (perms.can(user, 'security.view') ? 'true' : `t.queue <> 'security'`);
 async function billed(db, id, user = null) {
-  const subj = user ? `case when ${perms.ticketVisibility(user, 't')} then t.subject else '(Security queue)' end` : 't.subject';
-  const vis = user ? perms.ticketVisibility(user, 't') : 'true';
+  const subj = user ? `case when ${notSecret(user)} then t.subject else '(Security queue)' end` : 't.subject';
+  const vis = user ? perms.staffTicketFilter(user, 't') : 'true';
   return {
     instalments: (await db.query(`select cp.*, c.reference as contract_ref from contract_payments cp join contracts c on c.id = cp.contract_id where cp.invoice_id = $1 order by cp.due_date`, [id])).rows,
     time: (await db.query(`select t.id, t.ref, ${subj} as subject, (${vis}) as visible, sum(tt.minutes)::int as minutes, count(*)::int as entries from ticket_time tt join tickets t on t.id = tt.ticket_id
@@ -83,7 +92,7 @@ async function billed(db, id, user = null) {
  *  invoice, and chargeable time not yet billed (logged by `upto`), per ticket. */
 async function billable(db, customerId, upto, user = null) {
   // a Security-queue ticket's subject only for those who may see it (audit H2); its time can still be billed
-  const subj = user ? `case when ${perms.ticketVisibility(user, 't')} then t.subject else '(Security queue)' end` : 't.subject';
+  const subj = user ? `case when ${notSecret(user)} then t.subject else '(Security queue)' end` : 't.subject';
   const instalments = (await db.query(
     `select cp.id, cp.due_date, cp.description, cp.amount, c.id as contract_id, c.reference as contract_ref, c.title as contract_title, c.currency
        from contract_payments cp join contracts c on c.id = cp.contract_id
@@ -209,6 +218,7 @@ function mustBeDraft(inv) {
 }
 
 async function updateHeader(db, inv, input, actor) {
+  inv = await lock(db, inv.id);
   mustBeDraft(inv);
   const h = { ...input, customer_id: inv.customer_id }; // the customer is fixed: what was billed belongs to them
   for (const k of ['contract_id', 'project_id', 'due_date', 'period_from', 'period_to']) h[k] = h[k] || null;
@@ -229,6 +239,7 @@ async function recalc(db, id) {
 }
 
 async function saveLines(db, inv, rows, actor) {
+  inv = await lock(db, inv.id);
   mustBeDraft(inv);
   await db.query('delete from invoice_lines where invoice_id = $1', [inv.id]);
   let pos = 0;
@@ -249,6 +260,7 @@ async function release(db, id) {
 }
 
 async function issue(db, inv, actor, ip, today) {
+  inv = await lock(db, inv.id);
   mustBeDraft(inv);
   const n = (await db.query('select count(*)::int as n from invoice_lines where invoice_id = $1', [inv.id])).rows[0].n;
   if (!n) throw new UserError('Add at least one line before issuing the invoice.');
@@ -266,6 +278,7 @@ async function issue(db, inv, actor, ip, today) {
 }
 
 async function cancel(db, inv, note, actor, ip) {
+  inv = await lock(db, inv.id);
   note = u.str(note, 1000);
   if (!['draft', 'issued'].includes(inv.status)) throw new UserError(inv.status === 'cancelled' ? 'The invoice is already cancelled.' : 'An invoice with payments cannot be cancelled. Remove the payments first if they were recorded by mistake.');
   if (inv.status === 'issued' && !note) throw new UserError('Say why an issued invoice is cancelled (the customer has a copy).');
@@ -301,7 +314,10 @@ function readPayment(b, inv, today) {
 }
 
 async function addPayment(db, inv, input, actor, ip, today) {
+  inv = await lock(db, inv.id);
   if (!OPEN.includes(inv.status)) throw new UserError(inv.status === 'draft' ? 'Issue the invoice before recording a payment.' : `The invoice is ${STATUS_LABELS[inv.status].toLowerCase()}.`);
+  const balance = Math.round((Number(inv.total) - Number(inv.paid_total)) * 100);                  // checked again on the locked row
+  if (Math.round(Number(input.amount) * 100) > balance) throw new UserError(`That is more than the balance of ${inv.currency} ${Q.fmtMoney(balance / 100)}.`);
   await db.query('insert into invoice_payments (invoice_id, paid_on, amount, method, reference, note, recorded_by) values ($1,$2,$3,$4,$5,$6,$7)',
     [inv.id, input.paid_on, input.amount, input.method, input.reference, input.note, actor.id]);
   const st = await settle(db, inv.id, today);
@@ -311,6 +327,7 @@ async function addPayment(db, inv, input, actor, ip, today) {
 }
 
 async function removePayment(db, inv, paymentId, actor, ip, today) {
+  inv = await lock(db, inv.id);
   const p = (await db.query('delete from invoice_payments where id = $1 and invoice_id = $2 returning *', [paymentId, inv.id])).rows[0];
   if (!p) throw new UserError('That payment does not exist.');
   await settle(db, inv.id, today);

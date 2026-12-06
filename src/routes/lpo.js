@@ -109,7 +109,7 @@ router.get('/lpo/:id(\\d+)', ...view, load(async (req, res, po) => {
   const apHistory = ap ? [] : await A.history(db0, 'lpo', po.id);
   let moves = canManage ? PO.MOVES[po.status] : [];
   if (ap && ap.needed.length && !ap.complete) moves = moves.filter((m) => m !== 'issued');
-  const apDecider = !!(ap && ap.pending && A.canDecide(req.user, ap.pending.record.roles) && req.user.id !== Number(ap.pending.record.requested_by) && req.user.id !== Number(po.owner_id));
+  const apDecider = A.mayDecide(req.user, ap, po.owner_id);
   res.render('staff/lpo', {
     title: po.ref, po, lines, PO, Sup, canManage, QUALITY: require('../services/supplier_performance').QUALITY, editable: canManage && po.status === 'draft', moves, ap, apHistory, apDecider, A, roleLabels: perms.ROLE_LABELS, money: Q.fmtMoney,
     events: await PO.events(db0, po.id), docs: await Sup.documents(db0, 'd.purchase_order_id = $1', [po.id]),

@@ -3,6 +3,7 @@
 <section class="card">
   <p><b><%= user.name %></b> · <%= user.email %> · <%= roleLabels[user.role] %></p>
   <p>Two-step verification: <b><%= user.totp_enabled ? 'on' : 'off' %></b> · <a href="/account/mfa">Manage</a></p>
+  <p class="muted">Previous sign-in: <b><%= previousLogin ? fmt.dt(previousLogin) : 'none (this is the first)' %></b><% if (failedSince) { %> · <span class="error"><b><%= failedSince %></b> failed sign-in attempt<%= failedSince === 1 ? '' : 's' %> on your account since then</span>. If that was not you, tell your administrator.<% } %></p>
 </section>
 <% if (user.auth_source === 'ldap') { %><section class="card"><p>Your password is managed in Active Directory. Change it there.</p></section><% } else { %><section class="card">
   <h2>Change password</h2>

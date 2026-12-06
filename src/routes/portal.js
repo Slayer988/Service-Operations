@@ -180,7 +180,7 @@ router.post('/users', requireCustomer, requireCustomerAdmin, wrap(async (req, re
     [email, name, role, req.user.customer_id, await password.hash(temp)]);
   await audit({ query: q }, req.user, 'user_created', 'user', r.rows[0].id, `${email} as ${role}`, req.user.customer_id, req.ip);
   const rows = (await q('select id, name, email, role, active, last_login_at from users where customer_id = $1 order by name', [req.user.customer_id])).rows;
-  res.render('portal/users', { title: 'Our users', rows, newPassword: { email, password: temp } });
+  res.render('portal/users', { title: 'Our users', rows, newPassword: { email, password: temp, hours: Number(await settings.get({ query: q }, 'one_time_password_hours', 72)) || 72 } });
 }));
 
 router.post('/users/:id/toggle', requireCustomer, requireCustomerAdmin, wrap(async (req, res) => {

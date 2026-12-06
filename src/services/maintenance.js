@@ -52,7 +52,7 @@ async function verifyAudit(db) {
   await settings.set(db, 'audit_verify', result);
   if (!result.ok) {
     console.error(`[audit] INTEGRITY CHECK FAILED: the audit log does not match its chain (${result.bad_id === -1 ? 'the newest entries are missing' : `first mismatch at entry ${result.bad_id}`}).`);
-    const people = (await db.query(`select id, email, name, kind, role from users where kind = 'staff' and active and (role in ('platform_admin','auditor') or extra_roles && array['platform_admin','auditor']::text[])`)).rows;
+    const people = (await db.query(`select id, email, name, kind, role, extra_roles from users where kind = 'staff' and active and (role in ('platform_admin','auditor') or extra_roles && array['platform_admin','auditor']::text[])`)).rows;
     for (const u of people) {
       await notifications.enqueue(db, {
         kind: 'audit_integrity', to: u, dedupeKey: `auditbreak:${result.bad_id}:${u.id}`, subject: 'Audit log integrity check failed',
@@ -98,6 +98,7 @@ async function daily(db) {
   await step('guest_codes', () => require('./guest').purge(db));
   await step('secrets_reencrypted', () => reencryptSecrets(db));
   await step('login_failures', async () => (await db.query(`delete from login_failures where at < now() - interval '2 days'`)).rowCount);
+  await step('upload_folder', () => require('../lib/storage').sweepTmp());                                     // leftovers of interrupted uploads (S4)
   return out;
 }
 

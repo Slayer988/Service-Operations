@@ -16,7 +16,7 @@ const PR = require('../services/pipeline_reports');
 const Quotes = require('../services/quotes');
 const docs = require('../services/documents');
 const { upload, wrap } = require('./util');
-const { requireStaff } = require('../middleware/auth');
+const { requireStaff, guard } = require('../middleware/auth');
 
 const router = express.Router();
 const db0 = { query: q };
@@ -27,9 +27,9 @@ const today = () => u.localDay(require('../config').timezone);
 const qsOf = (query, skip = ['format']) => new URLSearchParams(Object.entries(query).filter(([k, v]) => !skip.includes(k) && typeof v === 'string' && v)).toString();
 
 // anyone with pipeline.view or pipeline.support gets in; what they see is decided per request
-const gate = [requireStaff, (req, res, next) => (perms.can(req.user, 'pipeline.view') || perms.can(req.user, 'pipeline.support') ? next() : forbidden(res))];
-const full = [requireStaff, (req, res, next) => (perms.can(req.user, 'pipeline.view') ? next() : forbidden(res))];
-const manage = [requireStaff, (req, res, next) => (perms.can(req.user, 'pipeline.manage') ? next() : forbidden(res))];
+const gate = [requireStaff, guard((req, res, next) => (perms.can(req.user, 'pipeline.view') || perms.can(req.user, 'pipeline.support') ? next() : forbidden(res)), 'pipeline.view|pipeline.support')];
+const full = [requireStaff, guard((req, res, next) => (perms.can(req.user, 'pipeline.view') ? next() : forbidden(res)), 'pipeline.view')];
+const manage = [requireStaff, guard((req, res, next) => (perms.can(req.user, 'pipeline.manage') ? next() : forbidden(res)), 'pipeline.manage')];
 const isManager = (user) => perms.can(user, 'pipeline.manage') || perms.can(user, 'pipeline.assign_sde');
 
 const money = (v, c) => `${c} ${Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;

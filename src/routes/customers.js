@@ -57,6 +57,10 @@ router.post('/customers', manage, wrap(async (req, res) => {
   return res.redirect(`/customers/${id}`);
 }));
 
+const settings = require('../lib/settings');
+const accountNotice = require('../lib/account_notice');
+const otpHours = async () => Number(await settings.get({ query: q }, 'one_time_password_hours', 72)) || 72;
+
 async function customerPage(req, res, extra = {}) {
   const id = u.id(req.params.id);
   const customer = id ? (await q('select * from customers where id = $1', [id])).rows[0] : null;
@@ -323,8 +327,8 @@ router.post('/customers/:id/users', manage, wrap(async (req, res) => {
   const r = await q(`insert into users (email, name, kind, role, customer_id, password_hash, password_changed_at, must_change_password) values ($1,$2,'customer',$3,$4,$5,now(),true) returning id`,
     [email, name, role, id, await password.hash(temp)]);
   await audit({ query: q }, req.user, 'user_created', 'user', r.rows[0].id, `${email} as ${role}`, id, req.ip);
-  req.flash('success', `User created. First password (shown once): ${temp}`);
-  res.redirect(`/customers/${id}`);
+  // shown on the page itself, never kept in the session (1.28.7, review S9)
+  return customerPage(req, res, { newPassword: { email, password: temp, hours: await otpHours() } });
 }));
 
 router.post('/customers/:id/users/:uid', manage, wrap(async (req, res) => {
@@ -350,8 +354,8 @@ router.post('/customers/:id/users/:uid/reset-password', manage, wrap(async (req,
   await q('delete from login_failures where user_id = $1', [uid]);
   await require('../lib/session').endOtherSessions({ query: q }, uid, '');
   await audit({ query: q }, req.user, 'password_reset', 'user', uid, target.email, id, req.ip);
-  req.flash('success', `Password for ${target.email} reset. New password (shown once): ${temp}`);
-  res.redirect(`/customers/${id}`);
+  await accountNotice.send({ query: q }, target, 'password_reset');
+  return customerPage(req, res, { newPassword: { email: target.email, password: temp, hours: await otpHours(), reset: true } });
 }));
 
 module.exports = router;

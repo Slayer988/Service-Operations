@@ -63,7 +63,10 @@ function decodePng(buf) {
   const { width, height, depth, colorType } = info;
   const idat = Buffer.concat(info.chunks.filter((c) => c.type === 'IDAT').map((c) => c.data));
   let raw;
-  try { raw = zlib.inflateSync(idat); } catch (e) { throw new Error('The PNG file is damaged.'); }
+  const ch0 = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
+  const expected = (Math.ceil((width * ch0 * depth) / 8) + 1) * height;
+  // never inflate more than the image can hold (1.28.7, review S8: a small file must not expand to gigabytes)
+  try { raw = zlib.inflateSync(idat, { maxOutputLength: expected + 1024 }); } catch (e) { throw new Error('The PNG file is damaged.'); }
   const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
   const bpp = Math.max(1, (channels * depth) >> 3);                   // bytes per pixel for filtering
   const stride = Math.ceil((width * channels * depth) / 8);

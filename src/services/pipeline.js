@@ -202,7 +202,7 @@ async function setProposal(db, id, proposalId, status, actor) {
 
 // ---------------------------------------------------------------- Service Delivery Engineer support (PT-018 .. PT-030)
 async function assignEngineer(db, id, userId, actor) {
-  const e = (await db.query(`select id, name, email, kind, role from users where id = $1 and kind = 'staff' and active`, [userId])).rows[0];
+  const e = (await db.query(`select id, name, email, kind, role, extra_roles from users where id = $1 and kind = 'staff' and active`, [userId])).rows[0];
   if (!e) throw new UserError('Choose an active member of staff.');
   const r = await db.query('insert into opportunity_engineers (opportunity_id, user_id, assigned_by) values ($1,$2,$3) on conflict do nothing returning user_id', [id, userId, actor.id]);
   if (r.rows[0]) {
@@ -235,7 +235,7 @@ async function createTask(db, id, b, actor) {
   await taskHistory(db, t.id, actor, `${actor.name} created the task${assignee ? ' and assigned it' : ''}.`);
   await addEvent(db, id, actor, 'task', `${actor.name} created task ${t.ref}: ${title}.`);
   if (assignee && assignee !== actor.id) {
-    const p = (await db.query(`select id, name, email, kind, role from users where id = $1 and active`, [assignee])).rows[0];
+    const p = (await db.query(`select id, name, email, kind, role, extra_roles from users where id = $1 and active`, [assignee])).rows[0];
     const o = (await db.query('select ref, name from opportunities where id = $1', [id])).rows[0];
     if (p) await notifications.enqueue(db, { kind: 'opportunity_task', opportunityId: id, to: p, dedupeKey: `opptask:new:${t.id}`, subject: `New task ${t.ref}: ${title}`.slice(0, 200),
       body: `${actor.name} assigned you a task on opportunity ${o.ref} ${o.name}.\n\n${t.ref}: ${title}\nPriority: ${PRIORITIES[t.priority]}\nTarget date: ${due || 'not set'}\n\nOpen it: ${config.baseUrl}/pipeline/${id}#tasks\n` });
@@ -331,7 +331,7 @@ async function supportReportData(db, id, { from = null, to = null } = {}) {
 // ---------------------------------------------------------------- reminders (PT-015, PT-030)
 async function runSchedule(db, now = new Date()) {
   const day = now.toISOString().slice(0, 10); let sent = 0; const week = Math.floor(now.getTime() / (7 * 86400000));
-  const get = async (uid) => (await db.query(`select id, email, name, kind, role from users where id = $1 and active`, [uid])).rows[0];
+  const get = async (uid) => (await db.query(`select id, email, name, kind, role, extra_roles from users where id = $1 and active`, [uid])).rows[0];
   // owners: follow-ups overdue or due within 2 days
   const follow = (await db.query(
     `select o.id, o.ref, o.name, o.owner_id, o.next_step, o.next_step_date, o.next_step_owner_id from opportunities o

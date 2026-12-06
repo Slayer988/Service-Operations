@@ -43,6 +43,7 @@ Uninstall: `./uninstall.sh` (keeps data) or `./uninstall.sh --purge-data`.
   Run migrations by hand only this way: `runuser -u postgres -- env PGHOST=/var/run/postgresql PGUSER=postgres PGDATABASE=itsm MIGRATE_ROLE=itsm_owner MIGRATE_APP_ROLE=itsm node /opt/itsm/app/scripts/migrate.js`.
 - **Virus scanning.** `--with-clamav` installs ClamAV from EPEL, starts `clamd@scan` and `clamav-freshclam`, and sets
   `AV_COMMAND="clamdscan --no-summary --fdpass"`. Without it files are stored as "not scanned" and Administration shows a warning.
+* **Incoming e-mail size** (1.28.7): a message larger than `INBOUND_MAX_MB` (default 40) is recorded as rejected on the E-mail page without being read.
 - **DATA_KEY** in `/etc/itsm/itsm.env` encrypts stored secrets (directory and mailbox passwords, two-step secrets); the installer generates it.
   To rotate: move the old value to `DATA_KEY_PREVIOUS`, set a new `DATA_KEY`, restart; the nightly maintenance re-encrypts everything, then
   remove `DATA_KEY_PREVIOUS`. `SESSION_SECRET` can now be changed without losing stored secrets (everyone is signed out).
@@ -327,12 +328,12 @@ failure; please send that output.
 
 ```
 cd /opt/itsm/app
-sudo -u itsm env $(cat /etc/itsm/itsm.env | xargs) node scripts/demo-data.js load      # create it
+sudo -u itsm env $(cat /etc/itsm/itsm.env | xargs) node scripts/demo-data.js load --yes-on-a-live-server   # create it
 sudo -u itsm env $(cat /etc/itsm/itsm.env | xargs) node scripts/demo-data.js status    # what is there
 sudo -u itsm env $(cat /etc/itsm/itsm.env | xargs) node scripts/demo-data.js remove    # delete all of it
 ```
 
-`load` creates three sample customers (a bank, a hospital, a logistics company, each with sites, a CSID, services, a contract, engineers and two users), thirteen staff in the different roles, about 65 tickets spread over eight weeks
+The demo accounts all use the password below, which is published with the code, so on a live server (`NODE_ENV=production`) `load` refuses unless you add `--yes-on-a-live-server`, and Administration warns while demo accounts exist. `load` creates three sample customers (a bank, a hospital, a logistics company, each with sites, a CSID, services, a contract, engineers and two users), thirteen staff in the different roles, about 65 tickets spread over eight weeks
 (some breached, some with no SLA, some non-chargeable, two e-mails waiting on Verification), supplier and expired contracts, ten deals in every stage (one escalated), eight tenders from "identified" to "unsuccessful", five projects (one off track and escalated)
 seven Knowledge Base articles (with readers' votes), and this and last week's highlights, so the Operations Overview, dashboards and reports have something to show.
 Since 1.22.0 every module is filled: contract obligations (one overdue), payment schedules, three months of measured SLA performance, approvals and amendments; deal engineering tasks, proposals, solution designs and effort; five quotes;

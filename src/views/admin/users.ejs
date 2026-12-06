@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <h1>Users</h1>
 <% if (typeof info !== 'undefined' && info) { %><section class="notice"><p><%= info %></p></section><% } %>
-<% if (newPassword) { %><section class="notice"><p>Password for <b><%= newPassword.email %></b> (shown only now): <code class="key"><%= newPassword.password %></code>. Ask them to change it after signing in.</p></section><% } %>
+<% if (newPassword) { %><section class="notice"><p>Password for <b><%= newPassword.email %></b> (shown only now): <code class="key"><%= newPassword.password %></code>. It works for <%= newPassword.hours || 72 %> hours; they choose their own at the first sign-in.</p></section><% } %>
 <section class="card" id="directory">
   <div class="sechead"><h2>Active Directory</h2>
     <% if (ad.cfg.enabled) { %><span class="pill">Sign-in is on</span><% } else { %><span class="pill off">Sign-in is off</span><% } %></div>

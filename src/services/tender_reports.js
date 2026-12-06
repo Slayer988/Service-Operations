@@ -3,7 +3,6 @@
 const u = require('../lib/util');
 const T = require('./tenders');
 
-const ACTIVE_SQL = `(${T.ACTIVE.map((s) => `'${s}'`).join(',')})`;
 const WITH = `coalesce(cu.name, t.issuer)`;
 const statusLabel = (labels) => (r) => ({ ...r, status_label: (labels || T.STATUS_LABELS)[r.status] || r.status });
 const rate = (won, lost) => (won + lost > 0 ? Math.round((won / (won + lost)) * 1000) / 10 : null);

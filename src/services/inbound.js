@@ -101,7 +101,22 @@ function parseMail(raw) {
 }
 
 /** Record a message exactly once, then process it. Returns { duplicate } or the processing outcome. */
+// 1.28.7 (review S8): a message larger than this is not read into the parser; it is recorded as rejected so the mailbox moves on
+const MAX_MESSAGE_BYTES = (Number(process.env.INBOUND_MAX_MB) || 40) * 1048576;
+
 async function ingest(mailbox, raw, imapUid = null) {
+  if (raw && raw.length > MAX_MESSAGE_BYTES) {
+    const id = `oversize:sha256:${crypto.createHash('sha256').update(raw).digest('hex')}`;
+    const head = raw.subarray(0, 16384).toString('latin1');
+    const field = (n) => ((new RegExp(`^${n}:[ \\t]*(.*)$`, 'im').exec(head) || [])[1] || '').trim();
+    const fromAddr = ((/<([^>]+)>/.exec(field('From')) || [])[1] || field('From')).toLowerCase().slice(0, 320);
+    await dbm().pool.query(
+      `insert into inbound_messages (mailbox_id, provider_message_id, imap_uid, from_addr, subject, outcome, detail, processed_at)
+       values ($1,$2,$3,$4,$5,'rejected',$6,now()) on conflict (mailbox_id, provider_message_id) do nothing`,
+      [mailbox.id, id, imapUid, fromAddr, field('Subject').slice(0, 500), `Message of ${Math.round(raw.length / 1048576)} MB is larger than the ${MAX_MESSAGE_BYTES / 1048576} MB limit (INBOUND_MAX_MB); it was not read.`]);
+    console.error(`[inbound] ${mailbox.key || mailbox.id}: a message of ${raw.length} bytes was rejected as too large`);
+    return { rejected: true };
+  }
   const parsed = await parseMail(raw);
   const providerId = (parsed.messageId || '').trim() || `sha256:${crypto.createHash('sha256').update(raw).digest('hex')}`;
   const from = (parsed.from && parsed.from.value && parsed.from.value[0]) || {};
@@ -158,7 +173,7 @@ async function handle(db, row, parsed) {
 
   // Who is the sender? (EMAIL-005) Only an exact match to a registered, active user is trusted.
   const person = suspicious ? null : (await db.query(
-    `select u.id, u.name, u.email, u.kind, u.role, u.customer_id, c.status as customer_status
+    `select u.id, u.name, u.email, u.kind, u.role, u.extra_roles, u.customer_id, c.status as customer_status
        from users u left join customers c on c.id = u.customer_id
       where lower(u.email) = $1 and u.active`, [sender])).rows[0] || null;
   const confirmed = check === 'pass' || (!strict && check === 'none' && person && person.kind === 'customer');
@@ -186,8 +201,10 @@ async function handle(db, row, parsed) {
 
   // ---- reply to an existing ticket, only from someone allowed to write to it
   if (ticket && trusted) {
+    // staff: only someone whose role works tickets (1.28.7, review S3), and on the Security queue only with access to it
+    const P = require('../lib/perms');
     const allowed = trusted.kind === 'staff'
-      ? (ticket.queue !== 'security' || require('../lib/perms').can(trusted, 'security.view'))
+      ? (P.can(trusted, 'ticket.work') && (ticket.queue !== 'security' || P.can(trusted, 'security.view')))
       : (trusted.customer_id === ticket.customer_id && (trusted.role === 'customer_admin' || trusted.id === ticket.requester_id));
     if (allowed) {
       const stripped = stripQuoted(text);

@@ -6,8 +6,6 @@ const pdf = require('../lib/pdf');
 const config = require('../config');
 const P = require('./pipeline');
 
-const OPEN_SQL = `(${P.OPEN.map((s) => `'${s}'`).join(',')})`;
-const ACTIVE_SQL = `(${P.ACTIVE.map((s) => `'${s}'`).join(',')})`;
 const WITH = `coalesce(c.name, nullif(o.prospect, ''), '-')`;
 const rate = (w, l) => (w + l > 0 ? Math.round((w / (w + l)) * 1000) / 10 : null);
 

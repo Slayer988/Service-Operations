@@ -47,7 +47,7 @@ async function slaWatch(db) {
     await db.query(`update tickets set sla_flags = sla_flags || $2::jsonb, sla_breaches = $3::jsonb where id = $1`, [t.id, JSON.stringify(newFlags), JSON.stringify(breaches)]);
     const recipients = new Map();
     for (const uid of [t.exec_engineer_id, t.assignee_id].filter(Boolean)) {
-      const u = (await db.query('select id, email, name, kind, role from users where id = $1 and active', [uid])).rows[0];
+      const u = (await db.query('select id, email, name, kind, role, extra_roles from users where id = $1 and active', [uid])).rows[0];
       if (u) recipients.set(u.id, u);
     }
     for (const key of Object.keys(newFlags)) {

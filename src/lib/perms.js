@@ -210,6 +210,7 @@ const CUSTOMER_ROLES = ['customer_admin', 'customer_user'];
  * see only tickets they raised. Staff without security access never see the security queue.
  */
 function ticketVisibility(user, params, alias = 't') {
+  if (!Array.isArray(params)) throw new Error('ticketVisibility needs the parameter list (use staffTicketFilter on staff-only pages)');
   if (user.kind === 'customer') {
     params.push(user.customer_id);
     let sql = `${alias}.customer_id = $${params.length}`;
@@ -222,4 +223,13 @@ function ticketVisibility(user, params, alias = 't') {
   return can(user, 'security.view') ? 'true' : `${alias}.queue <> 'security'`;
 }
 
-module.exports = { can, hasRole, rolesOf, rolesFor, refresh, setOverrides, GRANTS, MODULES, PERM_LABELS, ADMIN_ONLY, LOCKED, SENSITIVE, ROLE_LABELS, ROLE_DESCRIPTIONS, STAFF_ROLES, CUSTOMER_ROLES, ticketVisibility };
+/**
+ * For staff pages that list tickets next to something else (a problem, a change, an asset, time, a notice): which tickets may be named.
+ * Nothing for a role without ticket.view (1.28.7, review S1); the Security queue only with security.view. Needs no parameters.
+ */
+function staffTicketFilter(user, alias = 't') {
+  if (!user || user.kind !== 'staff' || !can(user, 'ticket.view')) return 'false';
+  return can(user, 'security.view') ? 'true' : `${alias}.queue <> 'security'`;
+}
+
+module.exports = { staffTicketFilter, can, hasRole, rolesOf, rolesFor, refresh, setOverrides, GRANTS, MODULES, PERM_LABELS, ADMIN_ONLY, LOCKED, SENSITIVE, ROLE_LABELS, ROLE_DESCRIPTIONS, STAFF_ROLES, CUSTOMER_ROLES, ticketVisibility };

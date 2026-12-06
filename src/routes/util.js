@@ -8,11 +8,14 @@ const upload = multer({ dest: storage.dirs.tmp, limits: { fileSize: 26 * 1048576
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+/** The path of an address on this site, never one a browser reads as another site ("//host/..." or "/\\host"): S5. */
+function sameSitePath(url) { return require('../lib/util').safeNext(url.pathname + url.search, '/'); }
+
 function back(req, res, fallback = '/') {
   const ref = req.get('referer') || '';
   try {
     const u = new URL(ref);
-    if (u.origin === new URL(config.baseUrl).origin) return res.redirect(u.pathname + u.search);
+    if (u.origin === new URL(config.baseUrl).origin) return res.redirect(sameSitePath(u));
   } catch (_) { /* fall through */ }
   return res.redirect(fallback);
 }
@@ -51,4 +54,4 @@ async function ticketTimeline(db, user, ticket) {
   return { timeline, attachments };
 }
 
-module.exports = { upload, wrap, back, saveUploads, ticketTimeline };
+module.exports = { sameSitePath, upload, wrap, back, saveUploads, ticketTimeline };

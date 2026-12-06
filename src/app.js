@@ -9,6 +9,7 @@ const markdown = require('./lib/markdown');
 const slaView = require('./lib/sla_view');
 const { pool, q } = require('./db');
 const csrf = require('./lib/csrf');
+const storage = require('./lib/storage');
 const auth = require('./middleware/auth');
 const tickets = require('./services/tickets');
 const priorityLib = require('./lib/priority');
@@ -20,6 +21,21 @@ const dashboard = require('./services/dashboard');
 
 const MULTIPART_ROUTES = [/^\/tickets\/new$/, /^\/tickets\/[A-Z]+-\d{6}\/comment$/, /^\/portal\/tickets\/new$/, /^\/portal\/tickets\/[A-Z]+-\d{6}\/comment$/, /^\/(contracts|tenders|pipeline)\/\d+\/files$/,
   /^\/suppliers\/\d+\/documents$/, /^\/lpo\/\d+\/files$/, /^\/admin\/branding\/logo$/, /^\/assets\/import$/];
+
+// 1.28.7 (review S13, OWASP: log access-control failures and tampering). Every refused action (403) and every rejected form token goes to
+// the audit log, at most 30 an hour for one person or address, so a script cannot flood the log.
+const deniedSeen = new Map();
+function deniedToAudit(req, title) {
+  const who = req.user ? `u${req.user.id}` : req.session && req.session.uid ? `u${req.session.uid}` : `ip${req.ip}`;
+  const now = Date.now(); const list = (deniedSeen.get(who) || []).filter((t) => now - t < 3600000);
+  if (list.length >= 30) return;
+  list.push(now); deniedSeen.set(who, list);
+  if (deniedSeen.size > 5000) for (const [k, v] of deniedSeen) if (!v.some((t) => now - t < 3600000)) deniedSeen.delete(k);
+  const action = title === 'Request rejected' ? 'csrf_rejected' : 'access_denied';
+  require('./lib/audit')({ query: q }, req.user || null, action, 'route', `${req.method} ${String(req.originalUrl).split('?')[0]}`.slice(0, 200),
+    title === 'Request rejected' ? `form token missing or wrong${req.session && req.session.uid ? ` (session of user ${req.session.uid})` : ''}` : (title || 'not allowed'), req.user ? req.user.customer_id : null, req.ip)
+    .catch((err) => console.error('[audit] could not record a refused request:', err.message));
+}
 
 function createApp() {
   const app = express();
@@ -67,6 +83,7 @@ function createApp() {
     const render = res.render.bind(res);
     res.render = (view, opts, cb) => {
       if (typeof opts === 'function') { cb = opts; opts = undefined; }
+      if (view === 'error' && res.statusCode === 403) deniedToAudit(req, (opts && opts.title) || '');
       return render(view, view === 'error' ? { ...(opts || {}), code: res.statusCode } : opts, cb);
     };
     next();
@@ -86,6 +103,16 @@ function createApp() {
     res.locals.currentPath = req.path;
     res.locals.nav = [];
     res.locals.alerts = { items: [], count: 0 };
+    next();
+  });
+
+  // Uploaded files wait in the upload folder only while their request runs: when the answer has gone (stored, refused for a bad form
+  // token or a missing permission, or failed), whatever is left is removed (1.28.7, review S4). The daily job sweeps anything older.
+  app.use((req, res, next) => {
+    res.on('close', () => {
+      const left = [...(req.files ? [].concat(Array.isArray(req.files) ? req.files : Object.values(req.files).flat()) : []), ...(req.file ? [req.file] : [])];
+      if (left.length) storage.removeTmp(left).catch(() => {});
+    });
     next();
   });
 
@@ -223,7 +250,7 @@ function createApp() {
       if (req.method !== 'GET' && req.session) {
         req.flash('error', err.userMessage);
         const ref = req.get('referer') || '';
-        try { const u = new URL(ref); if (u.origin === new URL(config.baseUrl).origin) return res.redirect(u.pathname + u.search); } catch (_) { /* fall through */ }
+        try { const u = new URL(ref); if (u.origin === new URL(config.baseUrl).origin) return res.redirect(require('./routes/util').sameSitePath(u)); } catch (_) { /* fall through */ }
       }
       return res.status(err.status || 400).render('error', { title: 'Cannot do that', message: err.userMessage });
     }

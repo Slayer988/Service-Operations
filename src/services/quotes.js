@@ -111,6 +111,13 @@ const SELECT = `select qu.*, c.name as customer_name, ow.name as owner_name, o.r
                        coalesce(c.name, nullif(qu.prospect, '')) as org
                   from quotes qu left join customers c on c.id = qu.customer_id join users ow on ow.id = qu.owner_id left join opportunities o on o.id = qu.opportunity_id`;
 
+/** The record as it is now, locked until the transaction ends: every change starts from this, never from a copy read earlier (1.28.7, review C4). */
+async function lock(db, id) {
+  const r = (await db.query(`${SELECT} where qu.id = $1 for update of qu`, [id])).rows[0];
+  if (!r) throw new UserError('It no longer exists.', 404);
+  return r;
+}
+
 async function get(db, id) {
   if (!id) return null;
   return (await db.query(`${SELECT} where qu.id = $1`, [id])).rows[0] || null;
@@ -184,6 +191,7 @@ function mustBeDraft(quote) {
 }
 
 async function updateHeader(db, quote, h, actor) {
+  quote = await lock(db, quote.id);
   mustBeDraft(quote);
   await require('./approvals').withdraw(db, 'quote', quote.id, actor, 'its details were changed');
   await checkLinks(db, h);
@@ -204,6 +212,7 @@ async function recalc(db, id) {
 }
 
 async function saveLines(db, quote, rows, actor) {
+  quote = await lock(db, quote.id);
   mustBeDraft(quote);
   await require('./approvals').withdraw(db, 'quote', quote.id, actor, 'its lines were changed');
   await db.query('delete from quote_lines where quote_id = $1', [quote.id]);
@@ -223,6 +232,7 @@ async function saveLines(db, quote, rows, actor) {
  * quote's amount before tax (what the pipeline counts), and says so in the opportunity's history.
  */
 async function setStatus(db, quote, to, actor, opts = {}, ip = '') {
+  quote = await lock(db, quote.id);
   if (!STATUSES.includes(to)) throw new UserError('Unknown status.');
   if (!(MOVES[quote.status] || []).includes(to)) throw new UserError(`A ${STATUS_LABELS[quote.status].toLowerCase()} quote cannot be marked ${STATUS_LABELS[to].toLowerCase()}.`);
   const note = u.str(opts.note, 1000);
@@ -250,6 +260,7 @@ async function setStatus(db, quote, to, actor, opts = {}, ip = '') {
 
 /** A new draft revision with the same reference and lines. A sent quote it replaces becomes superseded. */
 async function revise(db, quote, actor, ip = '') {
+  quote = await lock(db, quote.id);
   if (!REVISABLE.includes(quote.status)) throw new UserError(quote.status === 'draft' ? 'This quote is still a draft: change it directly.' : `A ${STATUS_LABELS[quote.status].toLowerCase()} quote cannot be revised. Start a new quote.`);
   const newer = (await db.query('select revision from quotes where ref = $1 and revision > $2 limit 1', [quote.ref, quote.revision])).rows[0];
   if (newer) throw new UserError(`There is already a newer revision (R${newer.revision}). Open that one.`);

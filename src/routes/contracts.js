@@ -14,7 +14,7 @@ const CR = require('../services/contract_reports');
 const docs = require('../services/documents');
 const engineers = require('../services/engineers');
 const { upload, wrap } = require('./util');
-const { requireStaff, requirePerm } = require('../middleware/auth');
+const { requireStaff, requirePerm, guard } = require('../middleware/auth');
 
 const router = express.Router();
 const view = [requireStaff, requirePerm('contract.view')];
@@ -178,7 +178,7 @@ router.get('/contracts/:id', ...view, wrap(async (req, res) => {
   res.render('staff/contract', { coveredAssets,
     title: c.title, c, events, contacts, payments, obligations, targets, perf, amendments, reviews, review: C.reviewSummary(reviews), linked, availableServices, mail, engineerHistory, staff,
     files: await docs.list(db0, 'contract', id), docKinds: docs.KINDS.contract, totals: { paid, scheduled, outstanding: scheduled - paid }, compliance: perf.length ? Math.round((met / perf.length) * 1000) / 10 : null,
-    canManage, canFin, canReview: perms.can(req.user, 'contract.review'), canAssign: perms.can(req.user, 'engineer.assign'), myStages: C.stagesFor(req.user.role),
+    canManage, canFin, canReview: perms.can(req.user, 'contract.review'), canAssign: perms.can(req.user, 'engineer.assign'), myStages: C.stagesFor(req.user),
     today: new Date().toISOString().slice(0, 10), C, ...fd,
   });
 }));
@@ -214,7 +214,7 @@ const action = (fn, message) => wrap(async (req, res) => {
   if (message) req.flash('success', message);
   return res.redirect(`/contracts/${id}#${req.body._anchor || ''}`.replace(/#$/, ''));
 });
-const finance = [requireStaff, (req, res, next) => (perms.can(req.user, 'contract.manage') || perms.can(req.user, 'contract.finance') ? next() : res.status(403).render('error', { title: 'Not allowed', message: 'You do not have permission to do that.' }))];
+const finance = [requireStaff, guard((req, res, next) => (perms.can(req.user, 'contract.manage') || perms.can(req.user, 'contract.finance') ? next() : res.status(403).render('error', { title: 'Not allowed', message: 'You do not have permission to do that.' })), 'contract.manage|contract.finance')];
 
 router.post('/contracts/:id/obligations', ...manage, action((db, req, id) => C.addObligation(db, req.user, id, req.body), 'Added.'));
 router.post('/contracts/:id/obligations/:oid', ...manage, action((db, req, id) => C.setObligation(db, req.user, id, u.id(req.params.oid), req.body.status)));

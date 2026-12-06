@@ -93,14 +93,14 @@ const load = (fn) => wrap(async (req, res) => { const c = await C.get(db0, u.id(
 router.get('/changes/:id(\\d+)', ...view, load(async (req, res, c) => {
   const canManage = perms.can(req.user, 'change.manage');
   const assets = (await q(`select a.id, a.tag, a.name, a.customer_id from change_assets ca join assets a on a.id = ca.asset_id where ca.change_id = $1 order by a.tag`, [c.id])).rows;
-  const linkedTickets = (await q(`select t.ref, t.subject, t.status from change_tickets ct join tickets t on t.id = ct.ticket_id where ct.change_id = $1 and ${perms.ticketVisibility(req.user, 't')}`, [c.id])).rows;
+  const linkedTickets = (await q(`select t.ref, t.subject, t.status from change_tickets ct join tickets t on t.id = ct.ticket_id where ct.change_id = $1 and ${perms.staffTicketFilter(req.user, 't')}`, [c.id])).rows;
   const events = (await q(`select text, at from change_events where change_id = $1 order by at desc, id desc limit 200`, [c.id])).rows;
   const notices = (await q(`select id, ref, status, kind from notices where change_id = $1 order by id desc`, [c.id])).rows;
   const ap = c.status === 'draft' ? await A.state(db0, 'change', await A.load(db0, 'change', c.id)) : null;
   const apHistory = ap ? [] : await A.history(db0, 'change', c.id);
   let moves = canManage ? C.MOVES[c.status] : [];
   if (ap && ap.needed.length && !ap.complete) moves = moves.filter((m) => m !== 'scheduled');
-  const apDecider = !!(ap && ap.pending && A.canDecide(req.user, ap.pending.record.roles) && req.user.id !== Number(ap.pending.record.requested_by) && req.user.id !== Number(c.owner_id));
+  const apDecider = A.mayDecide(req.user, ap, c.owner_id);
   res.render('staff/change', { title: `${c.ref} ${c.title}`, c, assets, linkedTickets, events, notices, conflicts: await C.conflicts(db0, c), C, A, ap, apHistory, apDecider, moves, canManage,
     editable: canManage && c.status === 'draft', canNotice: perms.can(req.user, 'notice.manage'), roleLabels: perms.ROLE_LABELS, ...(canManage ? await formData() : {}) });
 }));

@@ -10,7 +10,7 @@ const charts = require('../lib/charts');
 const tickets = require('../services/tickets');
 const PJ = require('../services/projects');
 const { wrap } = require('./util');
-const { requireStaff } = require('../middleware/auth');
+const { requireStaff, guard } = require('../middleware/auth');
 
 const Sup = require('../services/suppliers');
 const router = express.Router();
@@ -18,8 +18,8 @@ const db0 = { query: q };
 const UserError = tickets.UserError;
 const forbidden = (res) => res.status(403).render('error', { title: 'Not allowed', message: 'Your role does not allow this action.' });
 const notFound = (res) => res.status(404).render('error', { title: 'Not found', message: 'That project does not exist.' });
-const view = [requireStaff, (req, res, next) => (perms.can(req.user, 'project.view') ? next() : forbidden(res))];
-const manage = [requireStaff, (req, res, next) => (perms.can(req.user, 'project.manage') ? next() : forbidden(res))];
+const view = [requireStaff, guard((req, res, next) => (perms.can(req.user, 'project.view') ? next() : forbidden(res)), 'project.view')];
+const manage = [requireStaff, guard((req, res, next) => (perms.can(req.user, 'project.manage') ? next() : forbidden(res)), 'project.manage')];
 // budget against actual shows order and invoice amounts: for project managers, procurement, finance and management
 const budgetVisible = (user) => ['project.manage', 'lpo.view', 'invoice.view'].some((x) => perms.can(user, x));
 const money = (v, c) => `${c} ${Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;

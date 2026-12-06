@@ -1,6 +1,7 @@
 <%- include('../partials/header') %>
 <p><a href="/customers">← Customers</a></p>
 <h1><%= customer.name %> <span class="pill"><%= customer.status %></span></h1>
+<% if (typeof newPassword !== 'undefined' && newPassword) { %><section class="notice"><p><%= newPassword.reset ? 'New password' : 'First password' %> for <b><%= newPassword.email %></b> (shown only now): <code class="key"><%= newPassword.password %></code>. It works once and for <%= newPassword.hours %> hours; they choose their own at the first sign-in.</p></section><% } %>
 <p class="muted"><%= customer.code %><% if (csid) { %> · CSID <b><%= csid.csid %></b> <span class="pill"><%= csid.status %></span><% } %><% if (customer.industry) { %> · <%= customer.industry %><% } %></p>
 
 <% if (canManage) { %>

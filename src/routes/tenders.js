@@ -162,7 +162,7 @@ router.get('/tenders/:id', ...view, wrap(async (req, res) => {
     swCanUpload: perms.can(req.user, 'supplier.manage') || perms.can(req.user, 'lpo.manage'), swCanLpo: perms.can(req.user, 'lpo.manage'),
     swSuppliers: swView ? (await q(`select id, name, kind from suppliers where status <> 'inactive' order by name`)).rows.map((r) => ({ ...r, kind_label: Sup.KINDS[r.kind] })) : [],
     title: t.ref, t, tasks, sections, events, members, reviews, review, approved: T.approvedAll(review), evals, mail, files: await docs.list(db0, 'tender', id), docKinds: docs.KINDS.tender,
-    next: T.TRANSITIONS[t.status] || [], ...fd, T, myStages: T.stagesFor(req.user.role),
+    next: T.TRANSITIONS[t.status] || [], ...fd, T, myStages: T.stagesFor(req.user),
     leftText: T.PRE_SUBMISSION.includes(t.status) ? (left < 0 ? `overdue by ${charts.duration(-left)}` : `${charts.duration(left)} left`) : '', overdue: left < 0 && T.PRE_SUBMISSION.includes(t.status),
     canManage: perms.can(req.user, 'tender.manage'), canContribute: perms.can(req.user, 'tender.contribute'), canReview: perms.can(req.user, 'tender.review'), canContract: perms.can(req.user, 'contract.manage'),
     canPipeline: perms.can(req.user, 'pipeline.view'),

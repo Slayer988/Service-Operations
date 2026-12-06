@@ -46,7 +46,7 @@ async function create(db, b, actor, ip = '') {
   await audit(db, actor, 'change_created', 'change', c.ref, c.title, c.customer_id, ip);
   for (const tag of String(b.assets || '').split(/[\s,;]+/).filter(Boolean)) await linkAsset(db, c, tag, actor);
   const t = u.str(b.ticket, 20);
-  if (t) { const tk = (await db.query(`select tk.id from tickets tk where upper(tk.ref) = upper($1) and ${require('../lib/perms').ticketVisibility(actor, 'tk')}`, [t])).rows[0]; if (tk) await db.query('insert into change_tickets (change_id, ticket_id) values ($1,$2) on conflict do nothing', [c.id, tk.id]); }
+  if (t) { const tk = (await db.query(`select tk.id from tickets tk where upper(tk.ref) = upper($1) and ${require('../lib/perms').staffTicketFilter(actor, 'tk')}`, [t])).rows[0]; if (tk) await db.query('insert into change_tickets (change_id, ticket_id) values ($1,$2) on conflict do nothing', [c.id, tk.id]); }
   return c;
 }
 

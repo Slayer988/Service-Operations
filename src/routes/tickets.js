@@ -15,7 +15,7 @@ const catalogue = require('../services/catalogue');
 const kb = require('../services/kb');
 const config = require('../config');
 const { upload, wrap, saveUploads, ticketTimeline } = require('./util');
-const { requireStaff, requireLogin, requirePerm } = require('../middleware/auth');
+const { requireStaff, requireLogin, requirePerm, requireAnyPerm } = require('../middleware/auth');
 
 const router = express.Router();
 const search = require('../lib/search');
@@ -76,8 +76,7 @@ async function newTicketData() {
   return { customers, categories };
 }
 
-router.get('/api/customers/:id/structure', requireStaff, wrap(async (req, res) => {
-  if (!['ticket.create_for_customer', 'ticket.verify', 'renewal.manage', 'asset.manage'].some((p) => perms.can(req.user, p))) return res.status(403).json({ error: 'forbidden' });
+router.get('/api/customers/:id/structure', requireStaff, requireAnyPerm('ticket.create_for_customer', 'ticket.verify', 'renewal.manage', 'asset.manage'), wrap(async (req, res) => {
   const id = u.id(req.params.id);
   if (!id) return res.status(400).json({ error: 'bad id' });
   const csids = (await q('select id, csid from csids where customer_id = $1 order by csid', [id])).rows;
@@ -167,7 +166,7 @@ async function act(req, res, perm, fn) {
   return res.redirect(`/tickets/${ticket.ref}`);
 }
 
-router.post('/tickets/:ref/comment', requireStaff, upload.array('files', 5), csrf.protect, wrap(async (req, res) => {
+router.post('/tickets/:ref/comment', requireStaff, requirePerm('ticket.view'), upload.array('files', 5), csrf.protect, wrap(async (req, res) => {
   try {
     const st = await settings.getAll({ query: q }, ['attachment_blocked_ext', 'attachment_max_mb']);
     await act(req, res, 'ticket.work', async (db, ticket) => {
@@ -180,7 +179,7 @@ router.post('/tickets/:ref/comment', requireStaff, upload.array('files', 5), csr
   } finally { await storage.removeTmp(req.files); }
 }));
 
-router.post('/tickets/:ref/status', requireStaff, wrap(async (req, res) => {
+router.post('/tickets/:ref/status', requireStaff, requirePerm('ticket.view'), wrap(async (req, res) => {
   await act(req, res, 'ticket.work', async (db, ticket) => {
     const status = u.oneOf(req.body.status, tickets.ALL_STATUSES);
     if (!status || status === 'new') throw new tickets.UserError('Choose a status.');
@@ -189,14 +188,14 @@ router.post('/tickets/:ref/status', requireStaff, wrap(async (req, res) => {
   });
 }));
 
-router.post('/tickets/:ref/assign', requireStaff, wrap(async (req, res) => {
+router.post('/tickets/:ref/assign', requireStaff, requirePerm('ticket.view'), wrap(async (req, res) => {
   await act(req, res, 'ticket.assign', async (db, ticket) => {
     await tickets.assign(db, ticket, u.id(req.body.assignee_id), req.user);
     req.flash('success', 'Assignment updated.');
   });
 }));
 
-router.post('/tickets/:ref/priority', requireStaff, wrap(async (req, res) => {
+router.post('/tickets/:ref/priority', requireStaff, requirePerm('ticket.view'), wrap(async (req, res) => {
   await act(req, res, 'ticket.work', async (db, ticket) => {
     const impact = u.intIn(req.body.impact, 1, 3); const urgency = u.intIn(req.body.urgency, 1, 3);
     if (!impact || !urgency) throw new tickets.UserError('Choose impact and urgency.');
@@ -205,7 +204,7 @@ router.post('/tickets/:ref/priority', requireStaff, wrap(async (req, res) => {
   });
 }));
 
-router.post('/tickets/:ref/billing', requireStaff, wrap(async (req, res) => {
+router.post('/tickets/:ref/billing', requireStaff, requirePerm('ticket.view'), wrap(async (req, res) => {
   await act(req, res, 'ticket.work', async (db, ticket) => {
     const nc = req.body.non_chargeable === '1';
     if (nc !== !!ticket.non_chargeable) {
@@ -217,14 +216,14 @@ router.post('/tickets/:ref/billing', requireStaff, wrap(async (req, res) => {
   });
 }));
 
-router.post('/tickets/:ref/escalate', requireStaff, wrap(async (req, res) => {
+router.post('/tickets/:ref/escalate', requireStaff, requirePerm('ticket.view'), wrap(async (req, res) => {
   await act(req, res, 'ticket.work', async (db, ticket) => {
     await tickets.escalate(db, ticket, req.body.tier, req.user, u.str(req.body.reason, 300));
     req.flash('success', 'Ticket escalated.');
   });
 }));
 
-router.post('/tickets/:ref/sla-note', requireStaff, wrap(async (req, res) => {
+router.post('/tickets/:ref/sla-note', requireStaff, requirePerm('ticket.view'), wrap(async (req, res) => {
   await act(req, res, 'ticket.sla_note', async (db, ticket) => {
     await db.query('update tickets set breach_cause = $2, breach_action = $3 where id = $1', [ticket.id, u.str(req.body.breach_cause, 1000), u.str(req.body.breach_action, 1000)]);
     await audit(db, req.user, 'sla_breach_note', 'ticket', ticket.ref, '', ticket.customer_id, req.ip);
@@ -232,7 +231,7 @@ router.post('/tickets/:ref/sla-note', requireStaff, wrap(async (req, res) => {
   });
 }));
 
-router.post('/tickets/:ref/verify', requireStaff, wrap(async (req, res) => {
+router.post('/tickets/:ref/verify', requireStaff, requirePerm('ticket.view'), wrap(async (req, res) => {
   await act(req, res, 'ticket.verify', async (db, ticket) => {
     if (req.body.action === 'reject') {
       await tickets.setStatus(db, ticket, 'cancelled', req.user);

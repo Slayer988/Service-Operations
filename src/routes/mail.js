@@ -168,6 +168,7 @@ router.post('/mail/outgoing', requireStaff, requirePerm('mail.manage'), wrap(asy
   const c = saved.config;
   await audit({ query: q }, req.user, 'smtp_settings_saved', 'settings', 'smtp', c.server ? `${c.server}:${c.port} ${c.security}${c.user ? `, user ${c.user}` : ', no sign-in'}${saved.password_changed ? ', password changed' : ''}` : 'cleared', null, req.ip);
   req.flash('success', c.server ? 'Saved. Use "Send test email" to check it.' : 'Saved. No mail server is set here any more.');
+  if (c.server && c.security === 'none') req.flash('error', 'Warning: without encryption the mail server password and every message cross the network readable. Use this for testing only.');
   res.redirect('/mail#outgoing');
 }));
 

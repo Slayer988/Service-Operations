@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.28.7 — code and security review fixes (OWASP Secure Coding Practices)
+All findings of the December 2026 review, which checked the code against the 14 sections of the OWASP Secure Coding Practices checklist.
+
+**Access control**
+- **S1 (high): ticket content needs permission to see tickets.** Staff whose role may not view tickets (finance, procurement, sales, legal, SDE and others) could download ticket files by number and copy a ticket's text into a new help article. A ticket is now found only for people with *View tickets*, so no page, file or draft can show it to anyone else.
+- **Deny by default.** A new test lists every address the application answers: each must either be public on purpose (sign-in, guest requests, rating links), or need signing in and a permission check, or be on a short, explained list of pages any member of staff may open. A route added without deciding its access fails the tests.
+- **S2: two approvals need two people.** Whoever approved the first step of a large purchase order or a high-risk change can no longer approve the second as well (before, someone holding both roles, or any platform administrator, could). The second request is not offered to them.
+- **S3: e-mail replies from staff** are added to a ticket only for people whose role works tickets (and, on the Security queue, who may see it). Others become a new message for review.
+- **Additional roles count everywhere** (C2): contract and tender review stages, Security-queue access for assignment and e-mail, and the people told about contracts, tenders and deals.
+- **Security tickets are not given to someone who cannot open them** (C3): when the service's engineer and backup may not see the Security queue, the supervisors are told why instead.
+
+**Sign-in and accounts**
+- **S6:** the current password asked on *My account* (change password, turn off two-step) counts towards the sign-in lock: after 5 wrong tries the session ends.
+- **S7, S12:** failed sign-ins are also counted by the name typed, so a directory user name is limited before Active Directory is asked (which could otherwise lock the person's Windows account), and an address with no account answers "locked" exactly like a real one.
+- **S10:** a one-time password (new account, administrator's reset) stops working after 72 hours (Settings, Security).
+- **S11:** people get an e-mail when their password is changed or reset and when two-step verification is turned on, off or reset (never with the password). *My account* shows the previous sign-in and failed attempts since.
+- **S9:** one-time passwords for customer users are shown on the page, no longer kept in the session store.
+
+**Files, logging, configuration**
+- **S4:** uploaded files left by a refused form (bad form token, no permission, an error) are removed when the answer is sent, and the daily job sweeps anything older than an hour.
+- **S5:** after a form error the browser is sent back only to a path on this site, never to an address like `//other-site`.
+- **S8:** incoming e-mail larger than `INBOUND_MAX_MB` (40) is recorded as rejected without being read; a PNG logo is never decompressed beyond its own size.
+- **S13:** refused actions (403) and rejected form tokens are written to the audit log (`access_denied`, `csrf_rejected`), at most 30 an hour per person or address.
+- **S14:** Administration warns when outgoing e-mail or Active Directory runs without encryption, or the mail server certificate is not checked; saving such a setting shows a warning; `install.sh --no-tls` warns.
+- **S15:** loading demo data on a live server needs `--yes-on-a-live-server`; Administration warns while demo accounts exist (their password is published with the code).
+
+**Code**
+- **C1:** a second CI job runs the whole suite as the installer does on a server (an ordinary database account, `DATA_KEY` set) and checks that the live database set-up gives the application every right it needs. The 1.28.1–1.28.5 server problems would all have been caught there.
+- **C4:** invoices, quotes and purchase orders are locked while they change, and a payment is checked against the balance of the locked invoice.
+- **C5:** the daily maintenance runs once a day across worker restarts (the last run is kept in the database); mailboxes are read alongside the other jobs, so a slow mail server no longer delays SLA checks and outgoing mail.
+- **C6:** the ticket-visibility helper refuses to be called the wrong way; the five pages that did so use a staff-only filter. **C7:** the worker logs the full error. **C8:** unused code removed.
+
 ## 1.28.6 — Service Desk dashboard links
 - **The *My Tickets* tabs (Open, In Progress, Resolved) left the dashboard.** Since 1.28.0 moved the Service Desk dashboard to its own page, they still pointed at the home page, which is now the Operations Overview. They now switch the table on the Service Desk dashboard and keep it in view.
 - **Each figure at the top opens the tickets it counts.** *In Progress* opened every open ticket, *SLA At Risk* opened the breached tickets (the figure counts those close to a target), and *Resolved (7d)* opened every resolved ticket ever. The ticket list has three matching views: in progress, SLA at risk, resolved in the last 7 days.

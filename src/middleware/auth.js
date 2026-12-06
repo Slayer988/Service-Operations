@@ -79,12 +79,27 @@ function requireCustomer(req, res, next) {
   if (req.user.kind !== 'customer') return res.redirect('/');
   return next();
 }
+/**
+ * Marks a middleware as a permission check, so the route test (test/unit/route_guards.test.js) can tell guarded routes from
+ * those that check inside the handler (1.28.7, OWASP access control: deny by default). Returns the same function.
+ */
+function guard(fn, label) { fn.permissionGuard = label || true; return fn; }
+
 function requirePerm(perm) {
-  return (req, res, next) => {
+  return guard((req, res, next) => {
     if (!req.user) return toLogin(req, res);
     if (!perms.can(req.user, perm)) return res.status(403).render('error', { title: 'Not allowed', message: 'Your role does not allow this action.' });
     return next();
-  };
+  }, perm);
 }
 
-module.exports = { loadUser, requireLogin, requireStaff, requireCustomer, requirePerm, enforceMfaEnrolment, enforcePasswordChange };
+/** Any one of several permissions. */
+function requireAnyPerm(...list) {
+  return guard((req, res, next) => {
+    if (!req.user) return toLogin(req, res);
+    if (!list.some((p) => perms.can(req.user, p))) return res.status(403).render('error', { title: 'Not allowed', message: 'Your role does not allow this action.' });
+    return next();
+  }, list.join('|'));
+}
+
+module.exports = { loadUser, requireLogin, requireStaff, requireCustomer, requirePerm, requireAnyPerm, guard, enforceMfaEnrolment, enforcePasswordChange };

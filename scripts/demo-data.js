@@ -1,6 +1,6 @@
 'use strict';
 // Demo data for trying every screen, and a clean way to remove it before go-live.
-//   node scripts/demo-data.js load      create the sample customers, people, tickets, contracts, tenders, deals and projects
+//   node scripts/demo-data.js load      (on a live server add --yes-on-a-live-server) create the sample customers, people, tickets, contracts, tenders, deals and projects
 //   node scripts/demo-data.js status    show what demo data is in the database
 //   node scripts/demo-data.js remove    delete all of it (only the demo rows; your own data is not touched)
 // On the server:  cd /opt/itsm/app && sudo -u itsm env $(cat /etc/itsm/itsm.env | xargs) node scripts/demo-data.js load
@@ -12,6 +12,12 @@ const show = (s) => `${s.customers} customers, ${s.users} people, ${s.tickets} t
 (async () => {
   const cmd = (process.argv[2] || 'status').toLowerCase();
   if (cmd === 'load') {
+    // the demo password is published with the code: on a live server (NODE_ENV=production) it needs a deliberate extra word (review S15)
+    if (process.env.NODE_ENV === 'production' && !process.argv.includes('--yes-on-a-live-server')) {
+      console.error('This looks like a live server (NODE_ENV=production). Demo accounts sign in with a password that is published in the code.');
+      console.error('To load the demo anyway, for a trial: node scripts/demo-data.js load --yes-on-a-live-server   and remove it before real use.');
+      process.exit(2);
+    }
     const s = await tx((db) => demo.load(db));
     console.log(`Demo data loaded: ${show(s)}.`);
     console.log(`Every demo person signs in with the password: ${demo.DEMO_PASSWORD}`);

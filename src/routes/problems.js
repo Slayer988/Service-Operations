@@ -46,7 +46,7 @@ router.post('/problems/link-ticket', ...manage, wrap(async (req, res) => {
 
 router.get('/problems/new', ...manage, wrap(async (req, res) => {
   // only a ticket this person may see (Security queue: audit H2)
-  const t = req.query.ticket ? (await q(`select t.ref, t.subject, t.description, t.customer_id, t.priority from tickets t where upper(t.ref) = upper($1) and ${perms.ticketVisibility(req.user, 't')}`, [u.str(req.query.ticket, 20)])).rows[0] : null;
+  const t = req.query.ticket ? (await q(`select t.ref, t.subject, t.description, t.customer_id, t.priority from tickets t where upper(t.ref) = upper($1) and ${perms.staffTicketFilter(req.user, 't')}`, [u.str(req.query.ticket, 20)])).rows[0] : null;
   const form = t ? { title: t.subject, description: t.description, customer_id: t.customer_id, priority: Math.min(4, Math.max(1, Number(t.priority) || 3)), ticket: t.ref } : { priority: 3 };
   res.render('staff/problem_new', { title: 'Open a problem', form, error: null, P, people: await people(), customers: await customers() });
 }));
@@ -66,7 +66,7 @@ const load = (fn) => wrap(async (req, res) => { const p = await P.get(db0, u.id(
 
 router.get('/problems/:id(\\d+)', ...view, load(async (req, res, p) => {
   const incidents = (await q(`select t.id, t.ref, t.subject, t.status, t.priority, t.created_at, c.name as customer_name from problem_tickets pt join tickets t on t.id = pt.ticket_id
-                               left join customers c on c.id = t.customer_id where pt.problem_id = $1 and ${perms.ticketVisibility(req.user, 't')} order by t.created_at desc`, [p.id])).rows;
+                               left join customers c on c.id = t.customer_id where pt.problem_id = $1 and ${perms.staffTicketFilter(req.user, 't')} order by t.created_at desc`, [p.id])).rows;
   // linked tickets this person may not see (Security queue) are counted, not shown
   const hiddenIncidents = (await q('select count(*)::int as n from problem_tickets where problem_id = $1', [p.id])).rows[0].n - incidents.length;
   const assets = (await q(`select a.id, a.tag, a.name from problem_assets pa join assets a on a.id = pa.asset_id where pa.problem_id = $1 order by a.tag`, [p.id])).rows;

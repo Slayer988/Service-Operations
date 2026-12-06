@@ -50,6 +50,13 @@ const SELECT = `select po.*, s.name as supplier_name, s.code as supplier_code, s
                   left join projects p on p.id = po.project_id left join tenders t on t.id = po.tender_id left join contracts c on c.id = po.contract_id
                   left join quotes cq on cq.id = po.customer_quote_id left join supplier_documents sd on sd.id = po.supplier_doc_id left join attachments sa on sa.id = sd.attachment_id`;
 
+/** The record as it is now, locked until the transaction ends: every change starts from this, never from a copy read earlier (1.28.7, review C4). */
+async function lock(db, id) {
+  const r = (await db.query(`${SELECT} where po.id = $1 for update of po`, [id])).rows[0];
+  if (!r) throw new UserError('It no longer exists.', 404);
+  return r;
+}
+
 async function get(db, id) { return id ? (await db.query(`${SELECT} where po.id = $1`, [id])).rows[0] || null : null; }
 async function lines(db, id) { return (await db.query('select * from purchase_order_lines where purchase_order_id = $1 order by position, id', [id])).rows; }
 async function events(db, id) {
@@ -122,6 +129,7 @@ function mustBeDraft(po) {
 }
 
 async function updateHeader(db, po, input, actor) {
+  po = await lock(db, po.id);
   mustBeDraft(po);
   await require('./approvals').withdraw(db, 'lpo', po.id, actor, 'its details were changed');
   const h = { ...input }; for (const k of ['supplier_doc_id', 'contract_id', 'project_id', 'tender_id', 'customer_quote_id']) h[k] = h[k] || null;
@@ -141,6 +149,7 @@ async function recalc(db, id) {
 }
 
 async function saveLines(db, po, rows, actor) {
+  po = await lock(db, po.id);
   mustBeDraft(po);
   await require('./approvals').withdraw(db, 'lpo', po.id, actor, 'its lines were changed');
   await db.query('delete from purchase_order_lines where purchase_order_id = $1', [po.id]);
@@ -156,6 +165,7 @@ async function saveLines(db, po, rows, actor) {
 }
 
 async function setStatus(db, po, to, actor, opts = {}, ip = '') {
+  po = await lock(db, po.id);
   if (!STATUSES.includes(to)) throw new UserError('Unknown status.');
   if (!(MOVES[po.status] || []).includes(to)) throw new UserError(`A ${STATUS_LABELS[po.status].toLowerCase()} order cannot be marked ${STATUS_LABELS[to].toLowerCase()}.`);
   const note = u.str(opts.note, 1000);

@@ -125,7 +125,7 @@ const load = (fn) => wrap(async (req, res) => {
 });
 
 router.get('/assets/:id(\\d+)', ...view, load(async (req, res, a) => {
-  const linked = (await q(`select t.ref, t.subject, t.status, t.priority, t.created_at from ticket_assets ta join tickets t on t.id = ta.ticket_id where ta.asset_id = $1 and ${perms.ticketVisibility(req.user, 't')} order by t.created_at desc limit 100`, [a.id])).rows;   // audit H2
+  const linked = (await q(`select t.ref, t.subject, t.status, t.priority, t.created_at from ticket_assets ta join tickets t on t.id = ta.ticket_id where ta.asset_id = $1 and ${perms.staffTicketFilter(req.user, 't')} order by t.created_at desc limit 100`, [a.id])).rows;   // audit H2
   const events = (await q(`select e.text, e.at, u.name as actor_name from asset_events e left join users u on u.id = e.actor_id where e.asset_id = $1 order by e.at desc, e.id desc limit 200`, [a.id])).rows;
   const canManage = perms.can(req.user, 'asset.manage');
   res.render('staff/asset', { title: `${a.tag} ${a.name}`, a, linked, events, S, d: today(), canManage, canTickets: perms.can(req.user, 'ticket.view'), ...(canManage ? await choices() : {}) });
