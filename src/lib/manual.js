@@ -147,7 +147,7 @@ function sections(user) {
       id: 'c-users', title: 'Our users (customer IT administrators)', who: 'customer', role: 'customer_admin',
       blocks: [
         { p: 'As the administrator for your organisation you can add colleagues and switch their access on and off under **Our Users**. Colleagues see their own requests; you see everyone\'s at your organisation.' },
-        { steps: ['Open **Our Users** and fill in the name, e-mail address and role of the new person.', 'The page then shows a one-time password. Give it to your colleague; they should change it from **My account** after signing in.', 'To remove access later, switch the person off. Their past requests stay.'] },
+        { steps: ['Open **Our Users** and fill in the name, e-mail address and role of the new person.', 'The page then shows a one-time password, once. Give it to your colleague: it works for 72 hours, and they choose their own password at the first sign-in.', 'To remove access later, switch the person off. Their past requests stay.'] },
       ],
     },
 

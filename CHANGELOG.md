@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.8 — fixes found while recording the user guide videos
+- **The menu was empty on a page shown after a form**: a form with an error to correct (for example a new request without its CSID) and the page showing a new user's one-time password came back without the left-hand menu and the bell. They are now built for those pages too.
+- **Finance, management, department heads and auditors could not open the Timesheet**, although their role allows them to see everyone's time (Timesheet answered "Not allowed"). It is now in their menu and opens on everyone's time; ticket references link to the ticket only for people who may open tickets.
+- The manual's *Our users* steps now say that a one-time password works for 72 hours.
+
 ## 1.28.7 — code and security review fixes (OWASP Secure Coding Practices)
 All findings of the December 2026 review, which checked the code against the 14 sections of the OWASP Secure Coding Practices checklist.
 

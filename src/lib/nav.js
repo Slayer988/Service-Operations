@@ -42,7 +42,7 @@ function build(user, ctx, counts = {}) {
       can('ticket.view') && { label: 'Service Requests', href: '/tickets?type=request', icon: 'shield', on: req },
       can('ticket.view') && { label: 'All Tickets', href: '/tickets', icon: 'list', on: starts('/tickets') && path !== '/tickets/new' && !mine && !inc && !req },
       can('ticket.view') && { label: 'Service Notices', href: '/notices', icon: 'bell', on: starts('/notices'), badge: counts.incidents || 0 },
-      can('ticket.work') && { label: 'Timesheet', href: '/time', icon: 'clock', on: starts('/time') },
+      (can('ticket.work') || can('time.view_all')) && { label: 'Timesheet', href: '/time', icon: 'clock', on: starts('/time') },
       can('ticket.work') && { label: 'Reply Templates', href: '/templates', icon: 'file', on: starts('/templates') },
       (can('report.view') || can('time.view_all')) && { label: 'Reports', href: '/reports', icon: 'chart', on: starts('/reports') },
     ]],

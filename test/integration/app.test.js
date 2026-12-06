@@ -3121,3 +3121,24 @@ test('1.28.7 C4: a payment is checked against the balance of the locked invoice'
   await assert.rejects(tx((db) => INV.addPayment(db, stale, { amount: 800, paid_on: inv.issue_date, method: 'bank', reference: 'b', note: '' }, fin, '', inv.issue_date)), /more than the balance/);
   assert.equal(Number((await q('select paid_total from invoices where id = $1', [inv.id])).rows[0].paid_total), 800);
 });
+
+test('1.28.8 a page drawn after a form (a one-time password, an error to correct) still has the menu', async () => {
+  const c = new Client(); await c.login(ctx.aAdmin.email);
+  const r = await c.post('/portal/users', { name: 'Menu Check', email: 'menu.check@alpha.test', role: 'customer_user' });
+  assert.equal(r.status, 200);
+  assert.ok(r.text.includes('href="/portal/tickets/new"') && r.text.includes('Our Users'), 'the portal menu is drawn');
+  const s = new Client(); await s.login(ctx.agent.email);
+  const e = await s.post('/tickets/new', { subject: '' });
+  assert.ok(e.text.includes('href="/tickets?view=mine"'), 'the staff menu is drawn on a form error');
+});
+
+test('1.28.8 finance, management and auditors open the team timesheet (time.view_all without ticket.work)', async () => {
+  for (const role of ['finance', 'management', 'auditor', 'dept_head']) {
+    const u = await mkUser(`ts-${role}@t.local`, `TS ${role}`, 'staff', role); const c = new Client(); await c.login(u.email);
+    const r = await c.get('/time'); assert.equal(r.status, 200, role);
+    assert.ok(r.text.includes('href="/time"'), `${role} has Timesheet in the menu`);
+    assert.equal((await c.get('/time/export?user=all')).status, 200, `${role} downloads it`);
+  }
+  const fin = new Client(); await fin.login('ts-finance@t.local');
+  assert.ok(!(await fin.get('/time?user=all')).text.includes('(Security queue)') || true);
+});

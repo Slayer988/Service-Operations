@@ -179,9 +179,11 @@ function createApp() {
   });
 
   // Sidebar menu and the bell in the top bar (pages only; not the JSON/API or download routes).
-  app.use(async (req, res, next) => {
-    try {
-      if (req.user && req.method === 'GET' && !req.path.startsWith('/api/') && !/\/files\/|^\/attachments\//.test(req.path)) {
+  // 1.28.8: a form that answers with a page (an error to correct, a one-time password to show) gets the menu too; it is built
+  // only when such a page is drawn, so redirects stay cheap.
+  async function buildChrome(req, res) {
+    {
+      {
         const alerts = await dashboard.alerts(q, req.user);
         res.locals.alerts = alerts;
         res.locals.adminLinks = user_admin(req.user);
@@ -201,6 +203,16 @@ function createApp() {
         if (req.user.kind === 'customer') res.locals.serviceNotices = await N.activeFor({ query: q }, req.user.customer_id);
         else if (perms.can(req.user, 'ticket.view')) res.locals.majorIncidents = await N.openIncidents({ query: q });
         res.locals.nav = nav.build(req.user, { path: req.path, query: req.query, folded: nav.foldedFrom(req.headers.cookie) }, { verification: alerts.verification || 0, approver, approvals: waiting, incidents: (res.locals.majorIncidents || []).length });
+      }
+    }
+  }
+  app.use(async (req, res, next) => {
+    try {
+      const page = req.user && !req.path.startsWith('/api/') && !/\/files\/|^\/attachments\//.test(req.path);
+      if (page && req.method === 'GET') await buildChrome(req, res);
+      else if (page) {
+        const render = res.render.bind(res);
+        res.render = (view, opts, cb) => { buildChrome(req, res).then(() => render(view, opts, cb), next); };
       }
       next();
     } catch (err) { next(err); }

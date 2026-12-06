@@ -13,7 +13,7 @@ const T = require('../services/time');
 const TPL = require('../services/templates');
 const AU = require('../services/automation');
 const { wrap } = require('./util');
-const { requireStaff, requirePerm } = require('../middleware/auth');
+const { requireStaff, requirePerm, requireAnyPerm } = require('../middleware/auth');
 
 const router = express.Router();
 const db0 = { query: q };
@@ -34,20 +34,24 @@ router.post('/tickets/:ref/time/:id(\\d+)/delete', requireStaff, requirePerm('ti
 }));
 
 // ---------------------------------------------------------------- timesheets: a week per person, or everyone (managers)
+// the subject and note of a Security-queue ticket only for those who may see that queue (the timesheet is for billing and workload)
+const secretOk = (user) => (perms.can(user, 'security.view') ? 'true' : `t.queue <> 'security'`);
 async function sheet(req) {
   const all = perms.can(req.user, 'time.view_all');
   const week = T.monday(u.dateStr(req.query.week) || today());
   const end = T.addDays(week, 6);
-  const who = all ? (req.query.user === 'all' ? 'all' : (u.id(req.query.user) || req.user.id)) : req.user.id;
+  // 1.28.8: finance, management, department heads and auditors see the timesheets without logging time themselves: everyone's by default
+  const mineFirst = perms.can(req.user, 'ticket.work');
+  const who = all ? (req.query.user === 'all' || (!req.query.user && !mineFirst) ? 'all' : (u.id(req.query.user) || req.user.id)) : req.user.id;
   const params = [week, end]; let where = 'tt.work_date between $1 and $2';
   if (who !== 'all') { params.push(who); where += ` and tt.user_id = $${params.length}`; }
-  const rows = (await q(`select tt.id, tt.work_date, tt.minutes, tt.billable, case when ${perms.staffTicketFilter(req.user, 't')} then tt.note else '' end as note, t.ref,
-                                case when ${perms.staffTicketFilter(req.user, 't')} then t.subject else '(Security queue)' end as subject, c.name as customer_name, us.name as user_name
+  const rows = (await q(`select tt.id, tt.work_date, tt.minutes, tt.billable, case when ${secretOk(req.user)} then tt.note else '' end as note, t.ref,
+                                case when ${secretOk(req.user)} then t.subject else '(Security queue)' end as subject, c.name as customer_name, us.name as user_name
                            from ticket_time tt join tickets t on t.id = tt.ticket_id left join customers c on c.id = t.customer_id join users us on us.id = tt.user_id
                           where ${where} order by tt.work_date, us.name, t.ref`, params)).rows;
   return { all, week, end, who, rows };
 }
-router.get('/time', requireStaff, requirePerm('ticket.work'), wrap(async (req, res) => {
+router.get('/time', requireStaff, requireAnyPerm('ticket.work', 'time.view_all'), wrap(async (req, res) => {
   const s = await sheet(req);
   const days = Array.from({ length: 7 }, (_, i) => T.addDays(s.week, i));
   const byDay = Object.fromEntries(days.map((d) => [d, 0])); let billable = 0;
@@ -56,7 +60,7 @@ router.get('/time', requireStaff, requirePerm('ticket.work'), wrap(async (req, r
   const people = s.all ? (await q(`select id, name from users where kind = 'staff' and active order by name`)).rows : [];
   res.render('staff/timesheet', { title: 'Timesheet', ...s, days, byDay, billable, total: s.rows.reduce((a, r) => a + r.minutes, 0), byCustomer, people, T, prev: T.addDays(s.week, -7), next: T.addDays(s.week, 7) });
 }));
-router.get('/time/export', requireStaff, requirePerm('ticket.work'), wrap(async (req, res) => {
+router.get('/time/export', requireStaff, requireAnyPerm('ticket.work', 'time.view_all'), wrap(async (req, res) => {
   const s = await sheet(req);
   const rows = s.rows.map((r) => ({ ...r, hours: Math.round((r.minutes / 60) * 100) / 100, chargeable: r.billable ? 'Yes' : 'No' }));
   const columns = [{ key: 'work_date', header: 'Date', type: 'date', width: 12 }, { key: 'user_name', header: 'Person', width: 18 }, { key: 'ref', header: 'Ticket', width: 13 },
