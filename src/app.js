@@ -135,6 +135,7 @@ function createApp() {
       const cookieTheme = themes.valid(/(?:^|;\s*)itsm\.theme=([a-z]+)/.exec(req.headers.cookie || '')?.[1]);
       res.locals.theme = themes.resolve(req.user ? req.user.theme : cookieTheme);
       res.locals.navCollapsed = /(?:^|;\s*)itsm\.nav=collapsed(?:;|$)/.test(req.headers.cookie || '');
+      res.locals.navPinnedOpen = /(?:^|;\s*)itsm\.nav=open(?:;|$)/.test(req.headers.cookie || ''); // 1.28.10: kept open even when zoomed in
       res.locals.themes = themes.THEMES;
       // company branding: name and logo for the pages, and what documents need (PDF header and footer, Excel titles)
       try {

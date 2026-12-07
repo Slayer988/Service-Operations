@@ -39,10 +39,14 @@
       b.setAttribute('aria-expanded', open ? 'true' : 'false');
       return;
     }
-    var collapsed = root.getAttribute('data-nav') !== 'collapsed';
-    if (collapsed) root.setAttribute('data-nav', 'collapsed'); else root.removeAttribute('data-nav');
+    // what the menu shows now decides what the button does: on a narrower window (or zoomed in) the menu is icons only by itself
+    var side = document.querySelector('.sidebar');
+    var collapsed = !(side && side.getBoundingClientRect().width < 120);
+    var narrow = window.matchMedia && window.matchMedia('(max-width:1279px)').matches;
+    var state = collapsed ? 'collapsed' : (narrow ? 'open' : '');
+    if (state) root.setAttribute('data-nav', state); else root.removeAttribute('data-nav');
     b.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    document.cookie = 'itsm.nav=' + (collapsed ? 'collapsed' : 'open') + '; path=/; max-age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+    document.cookie = 'itsm.nav=' + (state || 'auto') + '; path=/; max-age=' + (state ? 31536000 : 0) + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
   });
 
   // Child selects (for example Service) only show options that belong to the selected parent (for example CSID).
@@ -418,4 +422,11 @@
       items.forEach(function (li) { li.classList.toggle('now', li === cur); if (li === cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
     });
   })();
+
+  // 1.28.10: every data table sits in a box that scrolls sideways when the window is narrow or zoomed in, so the page itself never does
+  [].forEach.call(document.querySelectorAll('table.grid'), function (t) {
+    if (t.parentElement && t.parentElement.classList.contains('tablewrap')) return;
+    var w = document.createElement('div'); w.className = 'tablewrap';
+    t.parentNode.insertBefore(w, t); w.appendChild(t);
+  });
 })();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.28.10 — pages keep their shape when the browser is zoomed in or out
+Browser zoom changes the width a page has: at 150–200% a 1920-pixel screen is only 960–1280 wide, at 50–67% it is 2900–3800 wide. Checked on 30 pages (staff and customer) at 50%, 67%, 100%, 125%, 150% and 200%.
+- **Zoomed out:** the page keeps a readable width (up to 1800 pixels, centred) instead of stretching tiles, charts and tables edge to edge.
+- **Zoomed in:** between 901 and 1279 pixels the menu shows icons only, giving the page the room (pressing the menu button pins it open; it is remembered). The welcome line drops its second line so the search box keeps its size.
+- **Figure tiles** fall into balanced rows (six as 6, 3 + 3 or 2 + 2 + 2; five as 5 or 3 + 2; four as 4 or 2 + 2) instead of leaving one tile alone on a row, and a narrow tile uses a smaller icon instead of breaking a word. Long amounts wrap inside their tile.
+- **Wide tables** scroll sideways inside their own box; the page itself no longer scrolls sideways.
+
 ## 1.28.9 — the user guide videos inside the application
 - **Help → Videos** (`/manual/videos`): the sixteen narrated role videos play in the application. The manual opens with *Prefer to watch?* and a link to the video for your role; staff may watch every role's video, customers the two customer videos.
 - Each video page lists its steps with their times: press one to jump there, and the step being played is marked. *Read the narration* shows every word spoken.
