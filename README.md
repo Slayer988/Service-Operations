@@ -21,6 +21,12 @@ tar xzf service-operations-<version>.tar.gz && cd service-operations
 Options: `--no-tls` (plain HTTP, testing only), `--cert F --key F` (your certificate; otherwise a self-signed one is made),
 `--demo` (sample customers and users), `--skip-tests`, `--offline-bundle FILE`, `--with-clamav` (virus scanning, see below).
 
+**User guide videos (1.28.9).** Sixteen narrated videos, one per role, play inside the application under **Help (?) → Prefer to watch?**
+(`/manual/videos`): each person sees the video for their role first, staff may watch every role's, customers only the two customer videos.
+The films (about 110 MB) ship separately as `service-operations-videos-<version>.tar.gz`: put it next to `install.sh` (or in the folder
+above it), or pass `--videos FILE`, and the installer copies them to `/var/lib/itsm/videos` (`VIDEO_DIR`). Without it the page lists the
+videos as not installed and shows their written steps; re-run the installer with the file to add them later.
+
 What it does: installs Node, PostgreSQL 15, Nginx; creates the `itsm` OS user and database role (peer authentication over a unix socket, no database
 password); copies the app to `/opt/itsm/app`; writes `/etc/itsm/itsm.env` with a generated `SESSION_SECRET`; **runs the unit and integration tests against a
 temporary database `itsm_test`** (stops if they fail); runs migrations; configures Nginx, SELinux and firewalld; enables and starts `itsm-web` and

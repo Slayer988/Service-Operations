@@ -1,0 +1,20 @@
+<%- include('partials/header') %>
+<div class="head" id="top"><h1>Videos</h1><span class="muted"><a href="/manual">User Manual</a> · for <%= myRole %></span></div>
+<% if (!anyInstalled) { %>
+<div class="card"><p class="lead">The videos are not installed on this server yet.</p>
+  <p class="muted">An administrator installs them by copying <code>service-operations-videos-&lt;version&gt;.tar.gz</code> next to <code>install.sh</code> and running the installer again (or <code>./install.sh --videos FILE</code>). Until then the <a href="/manual">User Manual</a> covers the same steps in writing.</p></div>
+<% } %>
+<% function tile(v) { %>
+  <a class="vidtile<%= v.installed ? '' : ' off' %>" href="/manual/videos/<%= v.id %>">
+    <span class="vidnum"><%= v.num %></span>
+    <span class="vidtext"><b><%= v.title %></b><span><%= v.subtitle %></span><span class="muted"><%= clock(v.seconds) %> · <%= v.chapters.length %> steps<%= v.installed ? '' : ' · not installed' %></span></span>
+  </a>
+<% } %>
+<% if (mine.length) { %>
+<section class="card"><h2>For your role</h2><div class="vidgrid"><% mine.forEach(tile) %></div></section>
+<% } %>
+<% if (others.length) { %>
+<section class="card"><h2><%= mine.length ? 'Other roles' : 'All videos' %></h2><p class="muted">Useful to see how colleagues<%= others.some(function (v) { return v.who === 'customer'; }) ? ' and customers' : '' %> use the application.</p><div class="vidgrid"><% others.forEach(tile) %></div></section>
+<% } %>
+<p class="muted">The videos use invented demonstration data. Each step is spoken and captioned; the steps and the narration are also written under each video.</p>
+<%- include('partials/footer') %>

@@ -8,6 +8,10 @@
     </ol>
   </nav>
   <div class="manualbody">
+    <div class="card manualvids"><b>Prefer to watch?</b>
+      <% if (myVideos.length) { myVideos.forEach(function (v) { %><a href="/manual/videos/<%= v.id %>">Video: <%= v.title %></a><% }) } %>
+      <a href="/manual/videos"><%= myVideos.length ? 'All videos' : 'Videos' %></a>
+    </div>
     <p class="manualhello">This manual shows what <b><%= myRole %></b> can do. Sections for areas your role may not use are left out. Use the contents to jump to a topic; <b>Ctrl+F</b> searches the page.</p>
     <% sections.forEach(function (s) { %>
     <section class="card manualsec" id="<%= s.id %>">

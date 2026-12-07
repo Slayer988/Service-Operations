@@ -399,4 +399,23 @@
       })
       .catch(function () { sel.value = ''; });
   });
+
+  // 1.28.9 user guide videos: a step in the list jumps the player there; the step being played is marked.
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-seek]');
+    var v = document.getElementById('guidevideo');
+    if (!b || !v) return;
+    v.currentTime = Number(b.getAttribute('data-seek')) || 0;
+    var p = v.play(); if (p && p.catch) p.catch(function () {});
+  });
+  (function () {
+    var v = document.getElementById('guidevideo');
+    if (!v) return;
+    var items = [].slice.call(document.querySelectorAll('.vidsteps li[data-at]'));
+    v.addEventListener('timeupdate', function () {
+      var cur = null;
+      items.forEach(function (li) { if (Number(li.getAttribute('data-at')) <= v.currentTime + 0.05) cur = li; });
+      items.forEach(function (li) { li.classList.toggle('now', li === cur); if (li === cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    });
+  })();
 })();

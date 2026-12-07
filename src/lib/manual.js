@@ -48,6 +48,8 @@ function sections(user) {
           '**The palette icon** changes the colours (see Colour themes). **The bell** shows what needs your attention. **The ? icon** opens this manual in a new tab.',
           '**Your name** at the top right opens your account, Administration (if you may use it) and Sign out.',
         ] },
+        { h: 'Videos' },
+        { p: `Short narrated videos show each role at work, step by step: the link **Prefer to watch?** at the top of this manual opens the one for your role${staff ? ' and the list of all videos (watching another role\'s video shows how colleagues and customers use the application)' : ''}. Press a step in the list next to a video to jump to it; **Read the narration** shows every word spoken.` },
       ],
     },
     {

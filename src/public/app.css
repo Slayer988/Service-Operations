@@ -740,3 +740,24 @@ details.extra label{font-weight:400;font-size:12.5px;display:flex;gap:6px;align-
 .secchecks{border-left:4px solid var(--warn)}
 .secchecks ul{margin:0;padding-left:18px}
 .secchecks li{margin:4px 0}
+
+/* 1.28.9 user guide videos */
+.vidgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.vidtile{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--fg);background:var(--card)}
+.vidtile:hover{border-color:var(--acc)}
+.vidtile.off{opacity:.65}
+.vidnum{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff;font-weight:700}
+.vidtext{display:flex;flex-direction:column;gap:3px}
+.vidpage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.vidplayer{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;display:block}
+.vidsteps{position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto}
+.vidsteps h2{margin-top:0}
+.vidsteps ol{margin:0;padding-left:22px}
+.vidsteps li{margin:6px 0}
+.vidsteps li.now{font-weight:700}
+.vidscript{margin-top:14px}
+.vidscript summary{cursor:pointer;font-weight:600}
+.linkbtn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;vertical-align:top}
+.linkbtn:hover{color:var(--acc);text-decoration:underline}
+.manualvids{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+@media (max-width:900px){.vidpage{grid-template-columns:1fr}.vidsteps{position:static;max-height:none}}

@@ -1,0 +1,25 @@
+<%- include('partials/header') %>
+<div class="head"><h1><%= v.title %></h1><span class="muted"><a href="/manual/videos">All videos</a> · <a href="/manual">User Manual</a></span></div>
+<p class="lead"><%= v.subtitle %></p>
+<div class="vidpage">
+  <div>
+    <% if (v.installed) { %>
+    <video class="vidplayer" id="guidevideo" controls preload="metadata" src="/manual/videos/<%= v.id %>/film.mp4">Your browser cannot play this video.</video>
+    <% } else { %>
+    <div class="card"><p class="lead">This video is not installed on this server.</p><p class="muted">Ask your administrator to install the videos. The steps below are the same as in the video.</p></div>
+    <% } %>
+    <details class="card vidscript"><summary>Read the narration</summary>
+      <% v.chapters.forEach(function (c, i) { %><p><b><%= i + 1 %>.</b> <%= c.say %></p><% }) %>
+    </details>
+  </div>
+  <nav class="card vidsteps" aria-label="Steps">
+    <h2>Steps</h2>
+    <ol>
+      <% v.chapters.forEach(function (c) { %><li data-at="<%= c.t %>"><% if (v.installed) { %><button type="button" class="linkbtn" data-seek="<%= c.t %>"><span class="muted"><%= clock(c.t) %></span> <%= c.cap %></button><% } else { %><%= c.cap %><% } %></li><% }) %>
+    </ol>
+  </nav>
+</div>
+<% var i = list.findIndex(function (x) { return x.id === v.id; }); var next = list[i + 1]; if (next) { %>
+<p>Next: <a href="/manual/videos/<%= next.id %>"><%= next.title %></a></p>
+<% } %>
+<%- include('partials/footer') %>

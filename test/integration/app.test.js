@@ -3142,3 +3142,45 @@ test('1.28.8 finance, management and auditors open the team timesheet (time.view
   const fin = new Client(); await fin.login('ts-finance@t.local');
   assert.ok(!(await fin.get('/time?user=all')).text.includes('(Security queue)') || true);
 });
+
+test('1.28.9 the user guide videos: each person sees theirs, customers only the customer videos, films stream with ranges', async () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const config = require('../../src/config');
+  const keep = config.videoDir;
+  config.videoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'itsm-videos-'));
+  try {
+    fs.writeFileSync(path.join(config.videoDir, 'ops-guide-01-customer-user.mp4'), Buffer.alloc(5000, 1));
+    fs.writeFileSync(path.join(config.videoDir, 'ops-guide-03-service-desk-agent.mp4'), Buffer.alloc(5000, 3));
+    const raw = (c, p, h = {}) => fetch(base + p, { headers: { cookie: c.cookie(), ...h }, redirect: 'manual' });
+
+    assert.equal((await new Client().get('/manual/videos')).status, 302, 'signing in is needed');
+    assert.equal((await raw(new Client(), '/manual/videos/01-customer-user/film.mp4')).status, 302);
+
+    const cust = new Client(); await cust.login('user@alpha.test');
+    let r = await cust.get('/manual/videos');
+    assert.equal(r.status, 200);
+    assert.ok(r.text.includes('/manual/videos/01-customer-user') && r.text.includes('/manual/videos/02-customer-admin'));
+    assert.ok(!r.text.includes('03-service-desk-agent'), 'customers do not see staff videos');
+    assert.ok(r.text.includes('not installed'), 'a video whose file is missing says so');
+    assert.equal((await cust.get('/manual/videos/03-service-desk-agent')).status, 404);
+    assert.equal((await raw(cust, '/manual/videos/03-service-desk-agent/film.mp4')).status, 404);
+    assert.ok((await cust.get('/manual')).text.includes('href="/manual/videos/01-customer-user"'), 'the manual links the customer to their video');
+    const f = await raw(cust, '/manual/videos/01-customer-user/film.mp4', { range: 'bytes=0-99' });
+    assert.equal(f.status, 206); assert.equal(f.headers.get('content-type'), 'video/mp4'); assert.equal((await f.arrayBuffer()).byteLength, 100);
+
+    const agent = await mkUser('vid-agent@t.local', 'Video Agent', 'staff', 'agent'); const a = new Client(); await a.login(agent.email);
+    r = await a.get('/manual/videos');
+    assert.ok(r.text.indexOf('03-service-desk-agent') < r.text.indexOf('Other roles'), 'their own video comes first');
+    assert.ok(r.text.includes('01-customer-user') && r.text.includes('15-platform-administrator'), 'staff may watch every video');
+    r = await a.get('/manual/videos/03-service-desk-agent');
+    assert.ok(r.text.includes('<video') && r.text.includes('data-seek="'), 'steps jump the player');
+    assert.ok(r.text.includes('Read the narration'));
+    assert.equal((await raw(a, '/manual/videos/03-service-desk-agent/film.mp4')).status, 200);
+    r = await a.get('/manual/videos/05-service-delivery-manager');
+    assert.equal(r.status, 200); assert.ok(r.text.includes('not installed') && !r.text.includes('<video'));
+    assert.equal((await raw(a, '/manual/videos/05-service-delivery-manager/film.mp4')).status, 404);
+    for (const bad of ['..%2F..%2Fetc%2Fpasswd', 'ops-guide-01-customer-user', '99-nope']) assert.equal((await a.get(`/manual/videos/${bad}`)).status, 404, bad);
+  } finally {
+    fs.rmSync(config.videoDir, { recursive: true, force: true }); config.videoDir = keep;
+  }
+});

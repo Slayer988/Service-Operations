@@ -21,10 +21,12 @@ Optional
   --skip-tests            Do not run the integration tests before starting
   --with-clamav           Install ClamAV (from EPEL) and scan every uploaded and e-mailed file
   --offline-bundle FILE   node_modules.tar.gz built with scripts/make-offline-bundle.sh (no internet needed)
+  --videos FILE           The user guide videos (service-operations-videos-<version>.tar.gz), shown under Help > Videos.
+                          Found automatically when the file sits next to install.sh or in the folder above it.
 USAGE
 }
 
-DOMAIN=""; TLS=1; CERT_IN=""; KEY_IN=""; ADMIN_EMAIL=""; ADMIN_NAME=""; TZONE="Africa/Nairobi"; DEMO=0; RUN_TESTS=1; BUNDLE=""; CLAMAV=0
+DOMAIN=""; TLS=1; CERT_IN=""; KEY_IN=""; ADMIN_EMAIL=""; ADMIN_NAME=""; TZONE="Africa/Nairobi"; DEMO=0; RUN_TESTS=1; BUNDLE=""; VIDEOS=""; CLAMAV=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="${2:-}"; shift 2;;
@@ -38,6 +40,7 @@ while [ $# -gt 0 ]; do
     --skip-tests) RUN_TESTS=0; shift;;
     --with-clamav) CLAMAV=1; shift;;
     --offline-bundle) BUNDLE="${2:-}"; shift 2;;
+    --videos) VIDEOS="${2:-}"; shift 2;;
     -h|--help) usage; exit 0;;
     *) echo "Unknown option: $1" >&2; usage; exit 1;;
   esac
@@ -56,10 +59,12 @@ if [ -n "$ADMIN_EMAIL" ]; then echo "$ADMIN_EMAIL" | grep -Eq '^[^[:space:]@]+@[
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # Work from a directory every service account can enter (otherwise runuser prints "could not change directory" when started from /root).
-[ -z "$CERT_IN" ] || CERT_IN="$(readlink -f "$CERT_IN")"; [ -z "$KEY_IN" ] || KEY_IN="$(readlink -f "$KEY_IN")"; [ -z "$BUNDLE" ] || BUNDLE="$(readlink -f "$BUNDLE")"
+[ -z "$CERT_IN" ] || CERT_IN="$(readlink -f "$CERT_IN")"; [ -z "$KEY_IN" ] || KEY_IN="$(readlink -f "$KEY_IN")"; [ -z "$BUNDLE" ] || BUNDLE="$(readlink -f "$BUNDLE")"; [ -z "$VIDEOS" ] || VIDEOS="$(readlink -f "$VIDEOS")"
 cd /
 [ -f "$HERE/src/server.js" ] || die "Run this script from the unpacked itsm folder (src/server.js not found)."
 [ -z "$BUNDLE" ] && [ -f "$HERE/node_modules.tar.gz" ] && BUNDLE="$HERE/node_modules.tar.gz"
+if [ -z "$VIDEOS" ]; then VIDEOS="$(ls -1 "$HERE"/service-operations-videos-*.tar.gz "$HERE"/../service-operations-videos-*.tar.gz 2>/dev/null | sort -V | tail -1 || true)"; fi
+[ -z "$VIDEOS" ] || [ -f "$VIDEOS" ] || die "The videos file $VIDEOS was not found."
 
 . /etc/os-release
 [ "${ID:-}" = "ol" ] || echo "WARNING: this is '${ID:-unknown}', not Oracle Linux. Continuing, but it is untested."
@@ -150,7 +155,19 @@ set_env APP_TIMEZONE "$TZONE"
 set_env PGHOST /var/run/postgresql; set_env PGUSER "$APP_USER"; set_env PGDATABASE itsm
 set_env STORAGE_DIR "$DATA_DIR/storage"
 chown root:"$APP_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
-mkdir -p "$DATA_DIR/storage"; chown -R "$APP_USER":"$APP_USER" "$DATA_DIR"; chmod 750 "$DATA_DIR" "$DATA_DIR/storage"
+set_env VIDEO_DIR "$DATA_DIR/videos"
+mkdir -p "$DATA_DIR/storage" "$DATA_DIR/videos"; chown -R "$APP_USER":"$APP_USER" "$DATA_DIR"; chmod 750 "$DATA_DIR" "$DATA_DIR/storage"
+if [ -n "$VIDEOS" ]; then
+  # only the films themselves are taken from the archive (ops-guide-*.mp4), owned by root and readable by the service
+  say "Installing the user guide videos from $(basename "$VIDEOS")"
+  VTMP="$(mktemp -d)"
+  tar xzf "$VIDEOS" -C "$VTMP" --no-same-owner --no-same-permissions --wildcards 'videos/ops-guide-*.mp4' || die "Could not read the videos from $VIDEOS."
+  install -m 644 -o root -g "$APP_USER" "$VTMP"/videos/ops-guide-*.mp4 "$DATA_DIR/videos/"; rm -rf "$VTMP"
+  chown root:"$APP_USER" "$DATA_DIR/videos"; chmod 755 "$DATA_DIR/videos"
+  echo "$(ls -1 "$DATA_DIR/videos"/ops-guide-*.mp4 | wc -l) videos in $DATA_DIR/videos"
+else
+  echo "No videos file given: Help > Videos lists the videos as not installed (add them later with --videos FILE)."
+fi
 
 appnode() { # run a node script as the service user with the production environment
   runuser -u "$APP_USER" -- bash -c 'set -a; . '"$ENV_FILE"'; set +a; cd '"$APP_DIR"'/app; exec node "$@"' _ "$@"

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.9 — the user guide videos inside the application
+- **Help → Videos** (`/manual/videos`): the sixteen narrated role videos play in the application. The manual opens with *Prefer to watch?* and a link to the video for your role; staff may watch every role's video, customers the two customer videos.
+- Each video page lists its steps with their times: press one to jump there, and the step being played is marked. *Read the narration* shows every word spoken.
+- The films are installed separately (`service-operations-videos-<version>.tar.gz`, about 110 MB) so the code stays small: `install.sh` picks the file up from next to itself or from `--videos FILE` and copies the films to `/var/lib/itsm/videos` (`VIDEO_DIR`). They are streamed with range requests, only to signed-in people, and only the files named in the catalogue can be opened.
+
 ## 1.28.8 — fixes found while recording the user guide videos
 - **The menu was empty on a page shown after a form**: a form with an error to correct (for example a new request without its CSID) and the page showing a new user's one-time password came back without the left-hand menu and the bell. They are now built for those pages too.
 - **Finance, management, department heads and auditors could not open the Timesheet**, although their role allows them to see everyone's time (Timesheet answered "Not allowed"). It is now in their menu and opens on everyone's time; ticket references link to the ticket only for people who may open tickets.
