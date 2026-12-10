@@ -2,100 +2,100 @@
  "01-customer-user": {
   "title": "Customer user",
   "subtitle": "Raise a request, follow it, and confirm when it is fixed",
-  "seconds": 158,
+  "seconds": 157,
   "chapters": [
    {
-    "t": 8.3,
+    "t": 7.7,
     "cap": "Open the address your service provider gave you, type your e-mail address and password, and press Sign in.",
     "say": "Open the address your service provider gave you, type your e-mail address and password, and press Sign in."
    },
    {
-    "t": 16.2,
+    "t": 15.6,
     "cap": "Your dashboard shows your open requests, those in progress, anything waiting for you, and what was resolved in the last thirty days.",
     "say": "Your dashboard shows your open requests, those in progress, anything waiting for you, and what was resolved in the last thirty days."
    },
    {
-    "t": 24.93,
+    "t": 24.33,
     "cap": "A banner tells you about incidents and planned maintenance.",
     "say": "When something affects your services, a banner at the top tells you. Press it for the details and what to do meanwhile."
    },
    {
-    "t": 32.33,
+    "t": 31.73,
     "cap": "To ask for help, press Submit Request in the menu.",
     "say": "To ask for help, press Submit Request in the menu."
    },
    {
-    "t": 36.7,
+    "t": 36.1,
     "cap": "Choose incident if something is broken, or service request if you need something. Then pick the category.",
     "say": "Choose incident if something is broken, or service request if you need something. Then pick the category."
    },
    {
-    "t": 44.33,
+    "t": 43.73,
     "cap": "Choose the service and your site.",
     "say": "Choose the service it is about, and your site. The list shows only the services on your account."
    },
    {
-    "t": 51.1,
+    "t": 50.5,
     "cap": "Give it a short subject. In the description, say what happened, what you expected, and who is affected.",
     "say": "Give it a short subject. In the description, say what happened, what you expected, and who is affected."
    },
    {
-    "t": 57.87,
+    "t": 57.27,
     "cap": "Say how many people are affected and how urgent it is. Together these set the priority, and so how fast we respond.",
     "say": "Say how many people are affected and how urgent it is. Together these set the priority, and so how fast we respond."
    },
    {
-    "t": 67.3,
+    "t": 66.7,
     "cap": "Attach screenshots or files if they help: up to five.",
     "say": "Attach screenshots or files if they help: up to five."
    },
    {
-    "t": 71.97,
+    "t": 71.37,
     "cap": "Press Submit ticket.",
     "say": "Press Submit ticket."
    },
    {
-    "t": 75.17,
+    "t": 74.57,
     "cap": "Your request now has a reference number. You also get an e-mail confirming it, with the time by which we will respond.",
     "say": "Your request now has a reference number. You also get an e-mail confirming it, with the time by which we will respond."
    },
    {
-    "t": 83.37,
+    "t": 82.77,
     "cap": "To add information later, write it in the box on the request and press Send. Our replies come here and by e-mail.",
     "say": "To add information later, write it in the box on the request and press Send. Our replies come here and by e-mail."
    },
    {
-    "t": 91.57,
+    "t": 90.97,
     "cap": "My Requests lists everything you raised. Switch between open and closed requests, or search by reference or words.",
     "say": "My Requests lists everything you raised. Switch between open and closed requests, or search by reference or words."
    },
    {
-    "t": 99.47,
+    "t": 98.87,
     "cap": "Resolved? Rate our service and close it.",
     "say": "When we have fixed something, the request shows as resolved with what we did. If it works, rate our service and press Yes, close the ticket."
    },
    {
-    "t": 108.6,
+    "t": 108.0,
     "cap": "If it is not fixed, say what is still wrong and press Reopen. It goes straight back to the team.",
     "say": "If it is not fixed, say what is still wrong and press Reopen. It goes straight back to the team."
    },
    {
-    "t": 115.23,
+    "t": 114.63,
     "cap": "Service Status shows incidents we are working on, planned maintenance, and what happened in the last thirty days.",
     "say": "Service Status shows incidents we are working on, planned maintenance, and what happened in the last thirty days."
    },
    {
-    "t": 123.47,
+    "t": 122.87,
     "cap": "Many questions already have an answer in Help Articles. Search with a few words and follow the steps.",
     "say": "Many questions already have an answer in Help Articles. Search with a few words and follow the steps."
    },
    {
-    "t": 130.3,
+    "t": 129.7,
     "cap": "Our Equipment: your devices, warranties and renewals.",
     "say": "Our Equipment lists the devices and licences we look after for you, with their warranty and renewal dates. Mention the asset tag when you raise a request about a device."
    },
    {
-    "t": 141.87,
+    "t": 141.27,
     "cap": "Your name opens My account and Sign out.",
     "say": "Your name at the top right opens My account, where you change your password and turn on two-step verification, and Sign out. That is all you need. Thank you for watching."
    }
@@ -104,75 +104,75 @@
  "02-customer-admin": {
   "title": "Customer IT administrator",
   "subtitle": "See your organisation's requests and services, and manage your colleagues' access",
-  "seconds": 136,
+  "seconds": 135,
   "chapters": [
    {
-    "t": 10.67,
+    "t": 9.77,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Patrick, the IT administrator at Kampala Commercial Bank."
    },
    {
-    "t": 19.7,
+    "t": 18.8,
     "cap": "Your dashboard counts your whole organisation's requests.",
     "say": "As your organisation's administrator, your dashboard counts every request raised by anyone at your organisation, not only your own."
    },
    {
-    "t": 29.13,
+    "t": 28.23,
     "cap": "My Requests lists all of them, with who raised each. Open one to follow it or add information, exactly as a customer user does.",
     "say": "My Requests lists all of them, with who raised each. Open one to follow it or add information, exactly as a customer user does."
    },
    {
-    "t": 38.47,
+    "t": 37.57,
     "cap": "My Services: what you receive, by CSID.",
     "say": "My Services shows what your provider delivers to you, grouped by CSID: the customer service ID you quote when you call the service desk."
    },
    {
-    "t": 48.17,
+    "t": 47.27,
     "cap": "The Service Catalogue lists the services on your account. Pick one and the request form opens with it already chosen.",
     "say": "The Service Catalogue lists the services on your account. Pick one and the request form opens with it already chosen."
    },
    {
-    "t": 55.9,
+    "t": 55.0,
     "cap": "Our Equipment: warranties and renewals at a glance.",
     "say": "Our Equipment lists every device and licence your provider looks after, with warranty and renewal dates. Amber means within ninety days; red has passed."
    },
    {
-    "t": 66.23,
+    "t": 65.33,
     "cap": "Our Users is only for administrators. Here you give colleagues access and take it away.",
     "say": "Our Users is only for administrators. Here you give colleagues access and take it away."
    },
    {
-    "t": 72.6,
+    "t": 71.7,
     "cap": "The list shows everyone at your organisation with access, their role, and whether they are active.",
     "say": "The list shows everyone at your organisation with access, their role, and whether they are active."
    },
    {
-    "t": 79.27,
+    "t": 78.37,
     "cap": "Add a colleague: name, work e-mail and role.",
     "say": "To add a colleague, type their name and work e-mail address, and choose their role: a user sees their own requests; an administrator sees everyone's and manages users."
    },
    {
-    "t": 89.67,
+    "t": 88.77,
     "cap": "Press Add user.",
     "say": "Press Add user."
    },
    {
-    "t": 92.87,
+    "t": 91.97,
     "cap": "A one-time password, shown once, valid for 72 hours.",
     "say": "The page shows a one-time password, once. Give it to your colleague: it works for seventy-two hours, and they choose their own password at the first sign-in."
    },
    {
-    "t": 102.3,
+    "t": 101.4,
     "cap": "When someone leaves, press Disable next to their name. They can no longer sign in, and their past requests stay on record.",
     "say": "When someone leaves, press Disable next to their name. They can no longer sign in, and their past requests stay on record."
    },
    {
-    "t": 110.2,
+    "t": 109.3,
     "cap": "Colleagues without an account can use Raise a request on the sign-in page.",
     "say": "You raise requests like any user, with Submit Request. Colleagues without an account can use Raise a request on the sign-in page, with your CSID and a code sent to their work e-mail, if your provider has turned it on."
    },
    {
-    "t": 124.43,
+    "t": 123.53,
     "cap": "Service Status keeps you informed of incidents and planned maintenance on your services. Thank you for watching.",
     "say": "Service Status keeps you informed of incidents and planned maintenance on your services. Thank you for watching."
    }
@@ -181,95 +181,95 @@
  "03-service-desk-agent": {
   "title": "Service desk agent",
   "subtitle": "Take requests in, verify senders, work tickets within their SLA, and keep customers informed",
-  "seconds": 180,
+  "seconds": 179,
   "chapters": [
    {
-    "t": 12.0,
+    "t": 11.5,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Brian, a first-line service desk agent."
    },
    {
-    "t": 19.9,
+    "t": 19.4,
     "cap": "The Service Desk dashboard: the queue at a glance.",
     "say": "The Service Desk dashboard shows the queue at a glance: open tickets, those in progress, those close to an SLA target, and what was resolved this week. Each figure opens exactly those tickets."
    },
    {
-    "t": 33.5,
+    "t": 33.0,
     "cap": "Unknown senders wait in Verification.",
     "say": "E-mails from senders we do not know, or whose address could not be confirmed, wait in Verification. Their SLA clock does not run until someone checks them."
    },
    {
-    "t": 44.7,
+    "t": 44.2,
     "cap": "Open a waiting ticket.",
     "say": "Open a waiting ticket."
    },
    {
-    "t": 47.9,
+    "t": 47.4,
     "cap": "Choose the customer, person, CSID and service, then Verify and route.",
     "say": "Check who wrote. If they belong to a customer, choose the customer, the person, the CSID and the service, and press Verify and route. The ticket joins the queue with the right SLA, and the engineer is told."
    },
    {
-    "t": 62.3,
+    "t": 61.8,
     "cap": "All Tickets lists everything you may see. The tabs show open tickets, those assigned to you, unassigned ones, SLA breaches, and resolved ones.",
     "say": "All Tickets lists everything you may see. The tabs show open tickets, those assigned to you, unassigned ones, SLA breaches, and resolved ones."
    },
    {
-    "t": 72.53,
+    "t": 72.03,
     "cap": "Filter by type, customer or priority, or search by words.",
     "say": "Filter by type, customer or priority, or search by words."
    },
    {
-    "t": 77.1,
+    "t": 76.6,
     "cap": "The SLA card: each target and the time left.",
     "say": "Here is Rose's printer request. The SLA card shows each target and the time left, counting down while the page is open. Green is on track, amber at risk, red breached."
    },
    {
-    "t": 90.07,
+    "t": 89.57,
     "cap": "Assign it to yourself or a colleague.",
     "say": "Take the ticket: choose yourself under Assign and escalate, and press Assign. You can give it to a colleague the same way, or escalate it to the next tier with a reason."
    },
    {
-    "t": 101.33,
+    "t": 100.83,
     "cap": "Reply to the customer; templates fill in common answers.",
     "say": "Write to the customer in the reply box. Reply templates insert answers you give often, already filled in with the customer's name and the ticket reference."
    },
    {
-    "t": 111.97,
+    "t": 111.47,
     "cap": "Log your time and send the reply.",
     "say": "Note the time you spent in Time spent, then press Add. The customer gets your reply by e-mail, and the first-response target is met."
    },
    {
-    "t": 121.17,
+    "t": 120.67,
     "cap": "Waiting for customer pauses the SLA clock.",
     "say": "Move the status as the work goes on. Waiting for customer pauses the SLA clock until they answer."
    },
    {
-    "t": 128.57,
+    "t": 128.07,
     "cap": "Resolve with a code and a note; the customer confirms.",
     "say": "When it is fixed, choose Resolved, pick a resolution code and write what you did. The customer is asked to confirm and to rate the service."
    },
    {
-    "t": 138.3,
+    "t": 137.8,
     "cap": "Every reply, note and change is kept in the history, with who did it and when.",
     "say": "Every reply, note and change is kept in the history, with who did it and when."
    },
    {
-    "t": 144.23,
+    "t": 143.73,
     "cap": "A phone call? Submit Request for the customer.",
     "say": "When a customer phones or walks in, use Submit Request and choose the customer first: the sites, services and people follow your choice."
    },
    {
-    "t": 153.87,
+    "t": 153.37,
     "cap": "Reply Templates holds your saved answers. Placeholders such as the requester's name are filled in for each ticket.",
     "say": "Reply Templates holds your saved answers. Placeholders such as the requester's name are filled in for each ticket."
    },
    {
-    "t": 161.53,
+    "t": 161.03,
     "cap": "Timesheet shows your week, day by day and per customer. Chargeable time is what support is invoiced on.",
     "say": "Timesheet shows your week, day by day and per customer. Chargeable time is what support is invoiced on."
    },
    {
-    "t": 169.07,
+    "t": 168.57,
     "cap": "Search the Knowledge Base before you dig in: someone may have solved it before. Thank you for watching.",
     "say": "Search the Knowledge Base before you dig in: someone may have solved it before. Thank you for watching."
    }
@@ -278,90 +278,90 @@
  "04-specialist-engineer": {
   "title": "Specialist engineer",
   "subtitle": "Work your tickets, remove recurring causes with problems and changes, and keep equipment and project tasks up to date",
-  "seconds": 149,
+  "seconds": 148,
   "chapters": [
    {
-    "t": 12.33,
+    "t": 11.47,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as David, a specialist engineer."
    },
    {
-    "t": 19.57,
+    "t": 18.7,
     "cap": "My Requests: the tickets assigned to you.",
     "say": "My Requests lists the tickets assigned to you. Tickets for the services you look after come to you first, with an e-mail."
    },
    {
-    "t": 27.1,
+    "t": 26.23,
     "cap": "Open one. The SLA card shows how long you have for each target. Work it as an agent does: reply, change the status, log your time.",
     "say": "Open one. The SLA card shows how long you have for each target. Work it as an agent does: reply, change the status, log your time."
    },
    {
-    "t": 37.5,
+    "t": 36.63,
     "cap": "Tick Internal note for staff-only notes.",
     "say": "For notes only colleagues should see, tick Internal note. Internal notes and their files are never shown or e-mailed to the customer."
    },
    {
-    "t": 46.67,
+    "t": 45.8,
     "cap": "Link the equipment the ticket is about. You see at once whether it is still under warranty, and which contract covers it.",
     "say": "Link the equipment the ticket is about. You see at once whether it is still under warranty, and which contract covers it."
    },
    {
-    "t": 55.03,
+    "t": 54.17,
     "cap": "If the same fault keeps coming back, open a problem from the ticket, or link it to an existing one.",
     "say": "If the same fault keeps coming back, open a problem from the ticket, or link it to an existing one."
    },
    {
-    "t": 61.8,
+    "t": 60.93,
     "cap": "Problems lists the causes being investigated, with how many incidents each has caused.",
     "say": "Problems lists the causes being investigated, with how many incidents each has caused."
    },
    {
-    "t": 68.0,
+    "t": 67.13,
     "cap": "A known error: its workaround shows on every linked ticket.",
     "say": "When you find the root cause and a workaround, record them and move the problem to Known error. The workaround then shows on every linked ticket."
    },
    {
-    "t": 77.5,
+    "t": 76.63,
     "cap": "Write it up as a Knowledge Base article, so the next person finds the answer straight away.",
     "say": "Write it up as a Knowledge Base article, so the next person finds the answer straight away."
    },
    {
-    "t": 83.97,
+    "t": 83.1,
     "cap": "To remove the cause for good, raise a change from the problem.",
     "say": "To remove the cause for good, raise a change from the problem."
    },
    {
-    "t": 88.37,
+    "t": 87.5,
     "cap": "A change: plan, impact, back-out and window.",
     "say": "A change records what will be done and why, the impact on the service, the implementation and back-out plans, and the window."
    },
    {
-    "t": 96.97,
+    "t": 96.1,
     "cap": "Normal changes are approved before they are scheduled. At the window, start the work; at the end, record whether it succeeded or was backed out.",
     "say": "Normal changes are approved before they are scheduled. At the window, start the work; at the end, record whether it succeeded or was backed out."
    },
    {
-    "t": 106.37,
+    "t": 105.5,
     "cap": "The change calendar shows the month. A change in red overlaps other work on the same customer or equipment.",
     "say": "The change calendar shows the month. A change in red overlaps other work on the same customer or equipment."
    },
    {
-    "t": 113.3,
+    "t": 112.43,
     "cap": "Assets: warranties and licences ending soon.",
     "say": "Assets is the equipment and licence register. The boxes at the top show warranties and licences ending soon, and what has expired."
    },
    {
-    "t": 123.27,
+    "t": 122.4,
     "cap": "Each asset has its details, its dates, its full history, and every ticket raised about it.",
     "say": "Each asset has its details, its dates, its full history, and every ticket raised about it."
    },
    {
-    "t": 130.13,
+    "t": 129.27,
     "cap": "Update your project tasks; progress follows.",
     "say": "On the projects you are part of, update your tasks here. Progress is worked out from the tasks that are done."
    },
    {
-    "t": 137.43,
+    "t": 136.57,
     "cap": "Your timesheet adds up the time you logged this week, per day and per customer. Thank you for watching.",
     "say": "Your timesheet adds up the time you logged this week, per day and per customer. Thank you for watching."
    }
@@ -370,75 +370,75 @@
  "05-service-delivery-manager": {
   "title": "Service delivery manager",
   "subtitle": "Watch the week, keep SLAs on track, inform customers of incidents, and run the reports",
-  "seconds": 137,
+  "seconds": 136,
   "chapters": [
    {
-    "t": 11.37,
+    "t": 10.5,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Amina, the service delivery manager."
    },
    {
-    "t": 18.63,
+    "t": 17.77,
     "cap": "The Operations Overview: this week against last.",
     "say": "Your home page is the Operations Overview: this week against last week, for pre-sales, delivery and SLAs. Hover a tile to see how it is counted; press it to see the detail."
    },
    {
-    "t": 31.17,
+    "t": 30.3,
     "cap": "Key highlights are short notes for leadership: the top pre-sales activity and the major delivery achievement of the week. You and department heads write them.",
     "say": "Key highlights are short notes for leadership: the top pre-sales activity and the major delivery achievement of the week. You and department heads write them."
    },
    {
-    "t": 41.33,
+    "t": 40.47,
     "cap": "Deals and projects escalated for leadership support are listed here, so nothing waits unnoticed.",
     "say": "Deals and projects escalated for leadership support are listed here, so nothing waits unnoticed."
    },
    {
-    "t": 48.73,
+    "t": 47.87,
     "cap": "The Service Desk dashboard shows the queue. A red line warns when tickets have breached their SLA.",
     "say": "The Service Desk dashboard shows the queue. A red line warns when tickets have breached their SLA."
    },
    {
-    "t": 56.2,
+    "t": 55.33,
     "cap": "Press Show them to list the breached tickets.",
     "say": "Press Show them to list the breached tickets."
    },
    {
-    "t": 59.77,
+    "t": 58.9,
     "cap": "Breached tickets: record the cause, then act.",
     "say": "For each breach, open the ticket, record the cause and the corrective action in the SLA note, and assign or escalate it so it moves."
    },
    {
-    "t": 69.93,
+    "t": 69.07,
     "cap": "Service notices tell customers about major incidents and planned maintenance, on their portal and by e-mail.",
     "say": "Service notices tell customers about major incidents and planned maintenance, on their portal and by e-mail."
    },
    {
-    "t": 77.83,
+    "t": 76.97,
     "cap": "Post updates through the incident; Resolved closes it.",
     "say": "During a major incident, post an update every thirty to sixty minutes in plain words, with its status. Resolved closes the notice and removes the banner."
    },
    {
-    "t": 88.3,
+    "t": 87.43,
     "cap": "Reports: twenty ticket reports in six groups.",
     "say": "Reports holds about twenty ticket reports in six groups: volume, SLA, customers, people, backlog and satisfaction."
    },
    {
-    "t": 97.27,
+    "t": 96.4,
     "cap": "Choose the period and customer. Read it on screen, or download it as Excel, PDF or CSV for your service review.",
     "say": "Choose the period and customer. Read it on screen, or download it as Excel, PDF or CSV for your service review."
    },
    {
-    "t": 106.7,
+    "t": 105.83,
     "cap": "Each service has its SLA policy and execution engineer.",
     "say": "On a customer, each service has its SLA policy and its execution engineer, who receives that service's tickets first."
    },
    {
-    "t": 116.1,
+    "t": 115.23,
     "cap": "Automation rules sort new tickets before anyone looks: set the priority, move them to a queue, assign them, or add a note.",
     "say": "Automation rules sort new tickets before anyone looks: set the priority, move them to a queue, assign them, or add a note."
    },
    {
-    "t": 124.33,
+    "t": 123.47,
     "cap": "You publish Knowledge Base articles written by the team, after checking that customer articles name no other customer. Thank you for watching.",
     "say": "You publish Knowledge Base articles written by the team, after checking that customer articles name no other customer. Thank you for watching."
    }
@@ -447,50 +447,50 @@
  "06-noc-soc-analyst": {
   "title": "NOC and SOC analyst",
   "subtitle": "Handle the Security queue, declare major incidents, and watch the mailboxes",
-  "seconds": 94,
+  "seconds": 93,
   "chapters": [
    {
-    "t": 11.2,
+    "t": 10.73,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Felix, a NOC and SOC analyst."
    },
    {
-    "t": 19.47,
+    "t": 19.0,
     "cap": "The Security queue: only those with access see it.",
     "say": "Security tickets, such as phishing, malware or a suspected breach, go to the Security queue. Only analysts and others given access can see them; everyone else sees Security queue in their place."
    },
    {
-    "t": 32.3,
+    "t": 31.83,
     "cap": "Open one. You work it like any ticket, and it is never given to an engineer who cannot open it.",
     "say": "Open one. You work it like any ticket, and it is never given to an engineer who cannot open it."
    },
    {
-    "t": 39.23,
+    "t": 38.77,
     "cap": "Keep investigation details in internal notes; tell the customer only what they need.",
     "say": "Keep investigation details in internal notes; tell the customer only what they need."
    },
    {
-    "t": 45.37,
+    "t": 44.9,
     "cap": "When you raise a ticket yourself, you can put it straight into the Security queue.",
     "say": "When you raise a ticket yourself, you can put it straight into the Security queue."
    },
    {
-    "t": 50.77,
+    "t": 50.3,
     "cap": "Declare a major incident for outages.",
     "say": "When an outage hits a customer or many users, declare a major incident. Customers see a banner on every page of their portal, and can be e-mailed."
    },
    {
-    "t": 61.0,
+    "t": 60.53,
     "cap": "Post updates as you learn more: investigating, cause identified, fixed and monitoring, then resolved.",
     "say": "Post updates as you learn more: investigating, cause identified, fixed and monitoring, then resolved."
    },
    {
-    "t": 68.9,
+    "t": 68.43,
     "cap": "Mailbox health: tell an administrator if one fails.",
     "say": "You can watch the mailboxes: when each was last read and whether it is healthy. If one fails, tickets by e-mail stop arriving, so tell an administrator straight away."
    },
    {
-    "t": 80.37,
+    "t": 79.9,
     "cap": "You also check senders in Verification, like the service desk. A forged e-mail never becomes a customer ticket. Thank you for watching.",
     "say": "You also check senders in Verification, like the service desk. A forged e-mail never becomes a customer ticket. Thank you for watching."
    }
@@ -499,85 +499,85 @@
  "07-business-development-manager": {
   "title": "Business development manager",
   "subtitle": "Run the sales pipeline, bring in engineering support, and send quotes",
-  "seconds": 159,
+  "seconds": 158,
   "chapters": [
    {
-    "t": 10.5,
+    "t": 9.67,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Henry, a business development manager."
    },
    {
-    "t": 18.1,
+    "t": 17.27,
     "cap": "Pipeline figures: value, weighted value, conversion.",
     "say": "The Pipeline Tracker opens with the figures that matter: open opportunities, pipeline value, the value weighted by probability, the conversion rate and overdue follow-ups."
    },
    {
-    "t": 30.03,
+    "t": 29.2,
     "cap": "The charts show the pipeline by stage, expected revenue by month, top customers, and wins and losses.",
     "say": "The charts show the pipeline by stage, expected revenue by month, top customers, and wins and losses."
    },
    {
-    "t": 38.37,
+    "t": 37.53,
     "cap": "The board: move each deal through its stages.",
     "say": "On the board, every deal sits in its stage, from lead identification to closing. Move a deal on when it progresses; each stage has a default win probability."
    },
    {
-    "t": 49.17,
+    "t": 48.33,
     "cap": "Add a deal with New opportunity: the customer or prospect, the value, the expected close date and the next step.",
     "say": "Add a deal with New opportunity: the customer or prospect, the value, the expected close date and the next step."
    },
    {
-    "t": 57.63,
+    "t": 56.8,
     "cap": "A deal page has everything about it: value, probability, expected close and engineering progress at the top.",
     "say": "A deal page has everything about it: value, probability, expected close and engineering progress at the top."
    },
    {
-    "t": 65.97,
+    "t": 65.13,
     "cap": "Always keep a next action with a date and an owner. Overdue follow-ups are counted on the tracker.",
     "say": "Always keep a next action with a date and an owner. Overdue follow-ups are counted on the tracker."
    },
    {
-    "t": 72.37,
+    "t": 71.53,
     "cap": "Record meetings, calls and demonstrations under Activities, and the customer's people under Contacts.",
     "say": "Record meetings, calls and demonstrations under Activities, and the customer's people under Contacts."
    },
    {
-    "t": 79.67,
+    "t": 78.83,
     "cap": "Assign engineers for technical support.",
     "say": "Need technical help? Assign a service delivery engineer. They see the deal in My Opportunities, with the tasks and solution design you agree."
    },
    {
-    "t": 89.73,
+    "t": 88.9,
     "cap": "When leadership must help, escalate the deal and say what is needed. It shows on the Operations Overview until it is cleared.",
     "say": "When leadership must help, escalate the deal and say what is needed. It shows on the Operations Overview until it is cleared."
    },
    {
-    "t": 98.87,
+    "t": 98.03,
     "cap": "To price it, press New quote for this opportunity. The customer, currency and title are filled in for you.",
     "say": "To price it, press New quote for this opportunity. The customer, currency and title are filled in for you."
    },
    {
-    "t": 106.43,
+    "t": 105.6,
     "cap": "Quote lines: totals and VAT update as you type.",
     "say": "Add the lines: description, quantity, unit, price and any discount. Totals and VAT update as you type."
    },
    {
-    "t": 114.8,
+    "t": 113.97,
     "cap": "A large quote, or one with a big discount, is approved before it is sent. Press Ask for approval; the approvers are told at once.",
     "say": "A large quote, or one with a big discount, is approved before it is sent. Press Ask for approval; the approvers are told at once."
    },
    {
-    "t": 124.37,
+    "t": 123.53,
     "cap": "Download the PDF; revise rather than edit a sent quote.",
     "say": "Download the PDF and send it to the customer, then mark it sent. A sent quote is fixed: to change it, make a new revision."
    },
    {
-    "t": 133.77,
+    "t": 132.93,
     "cap": "Quotes lists every quote by status: draft, sent, accepted, rejected or expired.",
     "say": "Quotes lists every quote by status: draft, sent, accepted, rejected or expired."
    },
    {
-    "t": 140.0,
+    "t": 139.17,
     "cap": "Pipeline reports give the forecast, win and loss, and conversion over any period, as Excel, PDF or CSV. When a deal is won, start the project or contract from it in one click. Thank you for watching.",
     "say": "Pipeline reports give the forecast, win and loss, and conversion over any period, as Excel, PDF or CSV. When a deal is won, start the project or contract from it in one click. Thank you for watching."
    }
@@ -586,65 +586,65 @@
  "08-tender-bid-manager": {
   "title": "Tender and bid manager",
   "subtitle": "Follow every tender from identification to award, with nothing missed",
-  "seconds": 109,
+  "seconds": 108,
   "chapters": [
    {
-    "t": 9.23,
+    "t": 8.73,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Irene, the tender and bid manager."
    },
    {
-    "t": 17.03,
+    "t": 16.53,
     "cap": "Tenders at a glance: deadlines, win rate, value.",
     "say": "Tender Management shows active tenders, those under evaluation or awaiting review, deadlines in the next fourteen days, the win rate and the value at stake."
    },
    {
-    "t": 27.8,
+    "t": 27.3,
     "cap": "Approaching deadlines are listed so that none is missed. They also show on the Operations Overview.",
     "say": "Approaching deadlines are listed so that none is missed. They also show on the Operations Overview."
    },
    {
-    "t": 34.87,
+    "t": 34.37,
     "cap": "Register a new tender with its client, reference, type, value and submission deadline. A tender can also start from a deal in the pipeline.",
     "say": "Register a new tender with its client, reference, type, value and submission deadline. A tender can also start from a deal in the pipeline."
    },
    {
-    "t": 44.0,
+    "t": 43.5,
     "cap": "Move the tender on, step by step.",
     "say": "A tender page shows the next steps you may take: from identified and registered, through qualification and bid preparation, to submitted, then awarded or unsuccessful."
    },
    {
-    "t": 55.6,
+    "t": 55.1,
     "cap": "During bid preparation, work through the compliance checklist. Add the standard checklist in one click: administrative, technical and financial items.",
     "say": "During bid preparation, work through the compliance checklist. Add the standard checklist in one click: administrative, technical and financial items."
    },
    {
-    "t": 66.03,
+    "t": 65.53,
     "cap": "Technical, commercial and management reviews are recorded with their decision and comments before the bid goes out.",
     "say": "Technical, commercial and management reviews are recorded with their decision and comments before the bid goes out."
    },
    {
-    "t": 73.27,
+    "t": 72.77,
     "cap": "Upload the bid documents, so the whole team works from the same files.",
     "say": "Upload the bid documents, so the whole team works from the same files."
    },
    {
-    "t": 78.67,
+    "t": 78.17,
     "cap": "Add the partners on the bid, and their quotes, from the supplier register.",
     "say": "Add the partners on the bid, and their quotes, from the supplier register."
    },
    {
-    "t": 83.43,
+    "t": 82.93,
     "cap": "Name the bid team: they can contribute and are kept informed.",
     "say": "Name the bid team: they can contribute and are kept informed."
    },
    {
-    "t": 88.47,
+    "t": 87.97,
     "cap": "Record the submission: date, method and reference. Then follow the evaluation and clarifications until the award.",
     "say": "Record the submission: date, method and reference. Then follow the evaluation and clarifications until the award."
    },
    {
-    "t": 96.93,
+    "t": 96.43,
     "cap": "Tender reports show the win rate, values and awards by client, type and business unit. Thank you for watching.",
     "say": "Tender reports show the win rate, values and awards by client, type and business unit. Thank you for watching."
    }
@@ -653,50 +653,50 @@
  "09-service-delivery-engineer": {
   "title": "Service delivery engineer and technical team",
   "subtitle": "Support deals and tenders with engineering tasks and solution design, and deliver project tasks",
-  "seconds": 79,
+  "seconds": 78,
   "chapters": [
    {
-    "t": 12.23,
+    "t": 11.7,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as James, a service delivery engineer."
    },
    {
-    "t": 19.77,
+    "t": 19.23,
     "cap": "My Opportunities: the deals you support.",
     "say": "My Opportunities lists the deals you were asked to support, with your open tasks, those due in seven days and anything overdue."
    },
    {
-    "t": 28.53,
+    "t": 28.0,
     "cap": "Your open tasks across all those deals are listed together, with their due dates.",
     "say": "Your open tasks across all those deals are listed together, with their due dates."
    },
    {
-    "t": 34.33,
+    "t": 33.8,
     "cap": "Technical tasks: start, update, complete.",
     "say": "On a deal, the technical tasks show what is expected of you. Start a task, record progress, and mark it completed. Engineering progress is worked out from them."
    },
    {
-    "t": 45.23,
+    "t": 44.7,
     "cap": "Write the solution design and your technical notes here, so the sales team can build the proposal on them.",
     "say": "Write the solution design and your technical notes here, so the sales team can build the proposal on them."
    },
    {
-    "t": 52.53,
+    "t": 52.0,
     "cap": "Record the resources and the hours of effort the solution needs.",
     "say": "Record the resources and the hours of effort the solution needs."
    },
    {
-    "t": 56.9,
+    "t": 56.37,
     "cap": "Note the risks and your recommendations. They help decide whether and how to bid.",
     "say": "Note the risks and your recommendations. They help decide whether and how to bid."
    },
    {
-    "t": 62.83,
+    "t": 62.3,
     "cap": "On tenders, you give the technical review, with your decision and comments.",
     "say": "On tenders, you give the technical review, with your decision and comments."
    },
    {
-    "t": 68.1,
+    "t": 67.57,
     "cap": "On projects you are part of, update your tasks as the work moves on. Thank you for watching.",
     "say": "On projects you are part of, update your tasks as the work moves on. Thank you for watching."
    }
@@ -708,62 +708,62 @@
   "seconds": 121,
   "chapters": [
    {
-    "t": 11.57,
+    "t": 10.93,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Grace, the contract and SLA manager."
    },
    {
-    "t": 19.57,
+    "t": 18.93,
     "cap": "The contract register at a glance.",
     "say": "Contracts opens with the register at a glance: active contracts, those expiring in thirty, sixty and ninety days, expired ones and renewals under way, the contract value, open obligations and SLA compliance."
    },
    {
-    "t": 35.07,
+    "t": 34.43,
     "cap": "Overdue obligations are flagged so they can be chased.",
     "say": "Overdue obligations are flagged so they can be chased."
    },
    {
-    "t": 39.5,
+    "t": 38.87,
     "cap": "The contract lifecycle, with reminders before expiry.",
     "say": "A contract moves through active, expiring soon, renewal in progress, expired, suspended, terminated and closed. Expiry is set from the end date, and owners are reminded before it."
    },
    {
-    "t": 53.13,
+    "t": 52.5,
     "cap": "Link the services and equipment it covers. Services without their own SLA policy use the contract's.",
     "say": "Link the services and equipment it covers. Services without their own SLA policy use the contract's."
    },
    {
-    "t": 60.57,
+    "t": 59.93,
     "cap": "The financials and payment schedule list each instalment. Finance invoices them from here, and their status follows the invoice.",
     "say": "The financials and payment schedule list each instalment. Finance invoices them from here, and their status follows the invoice."
    },
    {
-    "t": 69.53,
+    "t": 68.9,
     "cap": "Track obligations, deliverables and milestones, with owners and due dates.",
     "say": "Track obligations, deliverables and milestones, with owners and due dates."
    },
    {
-    "t": 75.4,
+    "t": 74.77,
     "cap": "SLA targets and the recorded performance show, month by month, whether the contract is being met.",
     "say": "SLA targets and the recorded performance show, month by month, whether the contract is being met."
    },
    {
-    "t": 82.6,
+    "t": 81.97,
     "cap": "Record amendments, variations and extensions, so the history of the agreement is complete.",
     "say": "Record amendments, variations and extensions, so the history of the agreement is complete."
    },
    {
-    "t": 89.47,
+    "t": 88.83,
     "cap": "Legal, finance, management and the department head record their reviews, each with a decision and a comment.",
     "say": "Legal, finance, management and the department head record their reviews, each with a decision and a comment."
    },
    {
-    "t": 97.0,
+    "t": 96.37,
     "cap": "You also set the SLA policies: response, restoration and resolution targets per priority, on a business-hours calendar with holidays.",
     "say": "You also set the SLA policies: response, restoration and resolution targets per priority, on a business-hours calendar with holidays."
    },
    {
-    "t": 106.97,
+    "t": 106.33,
     "cap": "Contract reports cover value, renewals, obligations and SLA performance, as Excel, PDF or CSV. Thank you for watching.",
     "say": "Contract reports cover value, renewals, obligations and SLA performance, as Excel, PDF or CSV. Thank you for watching."
    }
@@ -772,65 +772,65 @@
  "11-finance": {
   "title": "Finance",
   "subtitle": "Invoice what is due, record payments, approve spending and follow budgets",
-  "seconds": 107,
+  "seconds": 106,
   "chapters": [
    {
-    "t": 9.17,
+    "t": 8.57,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Kevin from the finance team."
    },
    {
-    "t": 15.67,
+    "t": 15.07,
     "cap": "Invoices: outstanding, overdue, received.",
     "say": "Invoices shows drafts, what customers owe, what is overdue and what came in this month, per currency. Press a box to list those invoices."
    },
    {
-    "t": 26.17,
+    "t": 25.57,
     "cap": "Chargeable time logged on tickets and not yet billed is listed by customer, ready to invoice.",
     "say": "Chargeable time logged on tickets and not yet billed is listed by customer, ready to invoice."
    },
    {
-    "t": 33.4,
+    "t": 32.8,
     "cap": "Press New invoice.",
     "say": "Press New invoice."
    },
    {
-    "t": 36.6,
+    "t": 36.0,
     "cap": "Choose the customer, then tick what to bill.",
     "say": "Choose the customer and press Show what can be billed: contract instalments, accepted quotes, and chargeable time, one line per ticket. Tick what to bill and create the draft."
    },
    {
-    "t": 48.67,
+    "t": 48.07,
     "cap": "An issued invoice is fixed and dated, and its PDF carries your payment details. Nothing is billed twice.",
     "say": "An issued invoice is fixed and dated, and its PDF carries your payment details. Nothing is billed twice."
    },
    {
-    "t": 56.67,
+    "t": 56.07,
     "cap": "Record payments; the status follows.",
     "say": "When money comes in, record the payment with its date, method and reference. The invoice becomes part paid, then paid. A payment above the balance is refused."
    },
    {
-    "t": 67.6,
+    "t": 67.0,
     "cap": "Approvals lists what is waiting for your decision: large quotes and purchase orders.",
     "say": "Approvals lists what is waiting for your decision: large quotes and purchase orders."
    },
    {
-    "t": 73.97,
+    "t": 73.37,
     "cap": "Approve, or decline with a reason.",
     "say": "Open the item and check its lines and PDF. Approve it, or decline with a reason so it can be put right. Nobody approves their own, and a second approval must come from someone else."
    },
    {
-    "t": 86.87,
+    "t": 86.27,
     "cap": "Press Approve.",
     "say": "Press Approve."
    },
    {
-    "t": 90.07,
+    "t": 89.47,
     "cap": "You can see everyone's timesheet, and download it for billing.",
     "say": "You can see everyone's timesheet, and download it for billing."
    },
    {
-    "t": 94.57,
+    "t": 93.97,
     "cap": "On contracts, you keep the payment schedule and invoice each instalment as it falls due. Thank you for watching.",
     "say": "On contracts, you keep the payment schedule and invoice each instalment as it falls due. Thank you for watching."
    }
@@ -839,60 +839,60 @@
  "12-procurement-officer": {
   "title": "Procurement officer",
   "subtitle": "Keep the supplier register, raise and track purchase orders, and rate deliveries",
-  "seconds": 110,
+  "seconds": 109,
   "chapters": [
    {
-    "t": 9.77,
+    "t": 8.87,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Nora, the procurement officer."
    },
    {
-    "t": 16.9,
+    "t": 16.0,
     "cap": "The supplier and contractor register.",
     "say": "Suppliers and Contractors is the register of everyone we buy from or subcontract to: contractors, distributors, vendors and consultants."
    },
    {
-    "t": 26.8,
+    "t": 25.9,
     "cap": "Each supplier has their documents: quotes with amount and validity, registration and tax clearance, delivery notes and invoices.",
     "say": "Each supplier has their documents: quotes with amount and validity, registration and tax clearance, delivery notes and invoices."
    },
    {
-    "t": 36.7,
+    "t": 35.8,
     "cap": "Raise a purchase order straight from a supplier's quote: the supplier, project and terms are filled in.",
     "say": "Raise a purchase order straight from a supplier's quote: the supplier, project and terms are filled in."
    },
    {
-    "t": 44.0,
+    "t": 43.1,
     "cap": "Their performance is measured: deliveries on time, days late, and the quality you rated.",
     "say": "Their performance is measured: deliveries on time, days late, and the quality you rated."
    },
    {
-    "t": 50.2,
+    "t": 49.3,
     "cap": "The LPO tracker: drafts, awaiting, late, received.",
     "say": "The LPO tracker counts orders and money by stage: drafts, awaiting delivery, late, received and closed. Press a box to list them."
    },
    {
-    "t": 60.13,
+    "t": 59.23,
     "cap": "On a draft order, add the lines; totals and VAT update as you type. Check the draft PDF.",
     "say": "On a draft order, add the lines; totals and VAT update as you type. Check the draft PDF."
    },
    {
-    "t": 68.2,
+    "t": 67.3,
     "cap": "Every order is approved before it is issued. Ask for approval; large orders need a second approver.",
     "say": "Every order is approved before it is issued. Ask for approval; large orders need a second approver."
    },
    {
-    "t": 76.0,
+    "t": 75.1,
     "cap": "Once approved, issue it to the supplier. The order is fixed, and its PDF has signature boxes for both sides.",
     "say": "Once approved, issue it to the supplier. The order is fixed, and its PDF has signature boxes for both sides."
    },
    {
-    "t": 84.17,
+    "t": 83.27,
     "cap": "Attach documents, mark received, rate, close.",
     "say": "Attach the signed copy, delivery notes and the supplier's invoice as they arrive. Mark it received, rate the quality, then close it when it is settled."
    },
    {
-    "t": 93.97,
+    "t": 93.07,
     "cap": "Supplier performance compares everyone. A supplier is marked Watch when an order is late, fewer than eighty percent of deliveries were on time, or quality is below three. Thank you for watching.",
     "say": "Supplier performance compares everyone. A supplier is marked Watch when an order is late, fewer than eighty percent of deliveries were on time, or quality is below three. Thank you for watching."
    }
@@ -901,65 +901,65 @@
  "13-department-head": {
   "title": "Department head",
   "subtitle": "Lead projects, approve changes and spending, and report the week to leadership",
-  "seconds": 102,
+  "seconds": 101,
   "chapters": [
    {
-    "t": 9.4,
+    "t": 8.73,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Moses, a department head."
    },
    {
-    "t": 16.47,
+    "t": 15.8,
     "cap": "The Operations Overview shows your week against the last: pre-sales, delivery, SLAs, contracts and tenders.",
     "say": "The Operations Overview shows your week against the last: pre-sales, delivery, SLAs, contracts and tenders."
    },
    {
-    "t": 24.63,
+    "t": 23.97,
     "cap": "You write the weekly highlights for leadership: the top pre-sales activity and the major delivery achievement.",
     "say": "You write the weekly highlights for leadership: the top pre-sales activity and the major delivery achievement."
    },
    {
-    "t": 32.27,
+    "t": 31.6,
     "cap": "Projects: off track, escalated, overdue.",
     "say": "Projects counts open and active projects, those off track, escalated or past their planned end."
    },
    {
-    "t": 39.93,
+    "t": 39.27,
     "cap": "Budget and actual: committed, spent, remaining.",
     "say": "On a project, Budget and actual shows what is committed in purchase orders, what is spent, what remains and what was invoiced. The bar turns amber at ninety percent and red over budget."
    },
    {
-    "t": 52.57,
+    "t": 51.9,
     "cap": "Add tasks and milestones with an owner and a date. Progress is worked out from what is done.",
     "say": "Add tasks and milestones with an owner and a date. Progress is worked out from what is done."
    },
    {
-    "t": 59.1,
+    "t": 58.43,
     "cap": "Set the health, write a short status, and escalate when leadership must step in.",
     "say": "Set the health, write a short status, and escalate when leadership must step in."
    },
    {
-    "t": 64.97,
+    "t": 64.3,
     "cap": "Add the team; they update their own tasks.",
     "say": "Add the team; they update their own tasks."
    },
    {
-    "t": 68.37,
+    "t": 67.7,
     "cap": "Approvals lists what waits for you: changes, quotes and purchase orders your role approves.",
     "say": "Approvals lists what waits for you: changes, quotes and purchase orders your role approves."
    },
    {
-    "t": 75.07,
+    "t": 74.4,
     "cap": "Read the change, its plan and its back-out, then approve or decline with a reason.",
     "say": "Read the change, its plan and its back-out, then approve or decline with a reason."
    },
    {
-    "t": 81.13,
+    "t": 80.47,
     "cap": "Press Approve. This change is high risk, so a second approval from management follows, and it must come from someone else.",
     "say": "Press Approve. This change is high risk, so a second approval from management follows, and it must come from someone else."
    },
    {
-    "t": 89.83,
+    "t": 89.17,
     "cap": "You can see your team's timesheets, and the reports per engineer for workload and satisfaction. Thank you for watching.",
     "say": "You can see your team's timesheets, and the reports per engineer for workload and satisfaction. Thank you for watching."
    }
@@ -968,60 +968,60 @@
  "14-management-executive": {
   "title": "Management and executive",
   "subtitle": "Read the business week by week, give the approvals that need you, and look into the numbers",
-  "seconds": 97,
+  "seconds": 96,
   "chapters": [
    {
-    "t": 10.53,
+    "t": 9.93,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Lydia, an executive."
    },
    {
-    "t": 17.27,
+    "t": 16.67,
     "cap": "The weekly dashboard: every figure against last week.",
     "say": "The Operations Overview is your weekly dashboard: pre-sales deals and pipeline value, delivery projects, closed pipeline, SLA accounts, compliance and breaches, open tickets and more, each against the week before."
    },
    {
-    "t": 33.03,
+    "t": 32.43,
     "cap": "Go back a week, or to any date, to compare. The current week is marked so far.",
     "say": "Go back a week, or to any date, to compare. The current week is marked so far."
    },
    {
-    "t": 39.47,
+    "t": 38.87,
     "cap": "Needing leadership support lists the deals and projects escalated to you, and what is asked.",
     "say": "Needing leadership support lists the deals and projects escalated to you, and what is asked."
    },
    {
-    "t": 46.07,
+    "t": 45.47,
     "cap": "Below, the detail: the pipeline by stage, technical support, tenders, contracts, and pipeline against secured contract value.",
     "say": "Below, the detail: the pipeline by stage, technical support, tenders, contracts, and pipeline against secured contract value."
    },
    {
-    "t": 55.47,
+    "t": 54.87,
     "cap": "Expiry and renewal exposure shows the contract value coming up for renewal.",
     "say": "Expiry and renewal exposure shows the contract value coming up for renewal."
    },
    {
-    "t": 61.3,
+    "t": 60.7,
     "cap": "Approvals lists what needs your decision, such as second approvals of large purchase orders and quotes.",
     "say": "Approvals lists what needs your decision, such as second approvals of large purchase orders and quotes."
    },
    {
-    "t": 68.63,
+    "t": 68.03,
     "cap": "Open the item, read its lines, and approve or decline with a reason.",
     "say": "Open the item, read its lines, and approve or decline with a reason."
    },
    {
-    "t": 74.1,
+    "t": 73.5,
     "cap": "Press Approve.",
     "say": "Press Approve."
    },
    {
-    "t": 77.3,
+    "t": 76.7,
     "cap": "Reports let you look into the service desk; pipeline, tender and contract reports sit with their modules.",
     "say": "Reports let you look into the service desk; pipeline, tender and contract reports sit with their modules."
    },
    {
-    "t": 84.6,
+    "t": 84.0,
     "cap": "Every report downloads as Excel, PDF or CSV for your board pack. Thank you for watching.",
     "say": "Every report downloads as Excel, PDF or CSV for your board pack. Thank you for watching."
    }
@@ -1030,70 +1030,70 @@
  "15-platform-administrator": {
   "title": "Platform administrator",
   "subtitle": "Run the system: users, roles and access, security, settings, e-mail and the audit log",
-  "seconds": 153,
+  "seconds": 152,
   "chapters": [
    {
-    "t": 11.13,
+    "t": 10.3,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password, then the six-digit code from your authenticator app: two-step verification is required for administrators. In this video we work as Sarah, the platform administrator."
    },
    {
-    "t": 25.6,
+    "t": 24.77,
     "cap": "Security checks: what to fix first.",
     "say": "Administration opens with Security checks: weak settings to fix, such as virus scanning off, demo accounts still active, or administrators without two-step verification."
    },
    {
-    "t": 37.9,
+    "t": 37.07,
     "cap": "Below are the administration areas: settings, users, roles and access, the access review, the audit log, e-mail, the catalogue and automation.",
     "say": "Below are the administration areas: settings, users, roles and access, the access review, the audit log, e-mail, the catalogue and automation."
    },
    {
-    "t": 48.2,
+    "t": 47.37,
     "cap": "Add staff, or import them from Active Directory.",
     "say": "Add staff on User management. Give a local password account, or import people from Active Directory so they sign in with their Windows password."
    },
    {
-    "t": 56.87,
+    "t": 56.03,
     "cap": "For each person choose the main role, tick any additional roles, and press Save. Untick Active for leavers; untick Available while someone is away.",
     "say": "For each person choose the main role, tick any additional roles, and press Save. Untick Active for leavers; untick Available while someone is away."
    },
    {
-    "t": 66.97,
+    "t": 66.13,
     "cap": "Reset passwords, unlock accounts, reset two-step.",
     "say": "Reset password gives a one-time password that works for seventy-two hours. Locked accounts show an Unlock button; a lost phone is handled with Reset next to two-step."
    },
    {
-    "t": 78.27,
+    "t": 77.43,
     "cap": "Roles and access: change what each role may do.",
     "say": "Roles and access shows what each role may do, in plain words. Tick or untick permissions and save: it applies at once to everyone with that role, and is logged."
    },
    {
-    "t": 89.43,
+    "t": 88.6,
     "cap": "Compare all roles shows every role against every permission. Administration always stays with administrators, so nobody can be locked out.",
     "say": "Compare all roles shows every role against every permission. Administration always stays with administrators, so nobody can be locked out."
    },
    {
-    "t": 99.03,
+    "t": 98.2,
     "cap": "A quarterly access review, recorded for auditors.",
     "say": "Every quarter, run the access review: dormant accounts, accounts never used, missing two-step verification. Fix them, then record the review as evidence for auditors."
    },
    {
-    "t": 111.5,
+    "t": 110.67,
     "cap": "Settings holds your logo and company name, printed on every page and PDF.",
     "say": "Settings holds your logo and company name, printed on every page and PDF."
    },
    {
-    "t": 117.63,
+    "t": 116.8,
     "cap": "Security settings decide which roles must use two-step verification, how long one-time passwords last, and how e-mail senders are trusted.",
     "say": "Security settings decide which roles must use two-step verification, how long one-time passwords last, and how e-mail senders are trusted."
    },
    {
-    "t": 127.93,
+    "t": 127.1,
     "cap": "E-mail sets the outgoing mail server and the shared mailboxes that turn e-mail into tickets. Passwords are stored encrypted and never shown again.",
     "say": "E-mail sets the outgoing mail server and the shared mailboxes that turn e-mail into tickets. Passwords are stored encrypted and never shown again."
    },
    {
-    "t": 137.7,
+    "t": 136.87,
     "cap": "The audit log records who did what, when and from where, including refused actions. It cannot be changed, and its chain is checked every day. Thank you for watching.",
     "say": "The audit log records who did what, when and from where, including refused actions. It cannot be changed, and its chain is checked every day. Thank you for watching."
    }
@@ -1102,40 +1102,40 @@
  "16-auditor-readonly": {
   "title": "Auditor and read-only viewer",
   "subtitle": "Read everything you need for assurance, and change nothing",
-  "seconds": 80,
+  "seconds": 79,
   "chapters": [
    {
-    "t": 8.8,
+    "t": 8.07,
     "cap": "Sign in with your e-mail address and password.",
     "say": "Sign in with your e-mail address and password. In this video we work as Peter, an auditor."
    },
    {
-    "t": 15.33,
+    "t": 14.6,
     "cap": "You read; you never change.",
     "say": "Auditors and read-only viewers see the Operations Overview and most records, but cannot change anything: there are no edit buttons for you."
    },
    {
-    "t": 25.0,
+    "t": 24.27,
     "cap": "The audit log is yours to read: sign-ins, changes, exports, approvals, refused actions and rejected forms, each with who, when and from where.",
     "say": "The audit log is yours to read: sign-ins, changes, exports, approvals, refused actions and rejected forms, each with who, when and from where."
    },
    {
-    "t": 35.53,
+    "t": 34.8,
     "cap": "Filter the log; its chain is checked daily.",
     "say": "Filter it by person, action or date. Each entry is chained to the one before; the page shows the result of the daily integrity check."
    },
    {
-    "t": 44.47,
+    "t": 43.73,
     "cap": "The access review lists every account with its roles, last sign-in and two-step status. Past reviews are kept with the list of accounts as it was.",
     "say": "The access review lists every account with its roles, last sign-in and two-step status. Past reviews are kept with the list of accounts as it was."
    },
    {
-    "t": 54.7,
+    "t": 53.97,
     "cap": "Compare all roles shows exactly who may do what, and who changed a permission and when. Download it as Excel or PDF.",
     "say": "Compare all roles shows exactly who may do what, and who changed a permission and when. Download it as Excel or PDF."
    },
    {
-    "t": 63.93,
+    "t": 63.2,
     "cap": "Read and download reports; downloads are logged.",
     "say": "Reports, contracts, tenders, invoices and projects are open to you for reading and download. Every download is itself recorded in the audit log. Thank you for watching."
    }
