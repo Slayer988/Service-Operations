@@ -163,7 +163,7 @@ function document(opts) {
     if (brand.recolor) xobj += ' /ExtGState << /GSat << /Type /ExtGState /BM /Saturation >> /GScr << /Type /ExtGState /BM /Screen >> >>';
   }
   const kids = pages.map((p, i) => {
-    const who = (brand && brand.name) || opts.appName || 'Service Operations (Ops)';
+    const who = (brand && brand.name) || opts.appName || 'Helmsman';
     const foot = opts.footer ? `${who}  |  ${opts.footer}` : `${who}  |  generated ${generated}`;
     const footer = `BT /F1 8 Tf ${GREY} rg ${M} 22 Td (${esc(clean(foot))}) Tj ET BT /F1 8 Tf ${GREY} rg ${PW - M - 50} 22 Td (Page ${i + 1} of ${pages.length}) Tj ET`;
     const content = Buffer.from(`${p.join('\n')}\n${footer}`, 'latin1'); const z = zlib.deflateSync(content);
@@ -172,7 +172,7 @@ function document(opts) {
   });
   objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
   objs[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;
-  const info = add(`<< /Title (${esc(clean(opts.title || 'Report'))}) /Producer (Service Operations) >>`);
+  const info = add(`<< /Title (${esc(clean(opts.title || 'Report'))}) /Producer (Helmsman - Telemetry Systems AB) >>`);
   const parts = [Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1')]; const offsets = []; let pos = parts[0].length;
   objs.forEach((o, i) => {
     offsets.push(pos);

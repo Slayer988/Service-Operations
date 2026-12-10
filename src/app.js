@@ -99,6 +99,7 @@ function createApp() {
     res.locals.can = () => false;
     res.locals.baseUrl = config.baseUrl;
     res.locals.appName = config.appName;
+    res.locals.copyright = config.copyright;
     res.locals.appVersion = config.version;
     res.locals.currentPath = req.path;
     res.locals.nav = [];

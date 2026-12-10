@@ -31,7 +31,7 @@ function sections(user) {
   return [
     {
       id: 'start', title: 'Getting started', who: 'all',
-      intro: staff ? 'Service Operations (Ops) is where service requests, incidents, contracts, tenders, deals and projects are handled in one place.' : 'Service Operations (Ops) is where you ask for help, follow your requests and see the services you receive.',
+      intro: staff ? 'Helmsman is where service requests, incidents, contracts, tenders, deals and projects are handled in one place.' : 'Helmsman is where you ask for help, follow your requests and see the services you receive.',
       blocks: [
         { h: 'Signing in' },
         { steps: [
@@ -633,7 +633,7 @@ function sections(user) {
           'Type the **Company name** in the next box and press **Save settings** at the bottom of the page.',
         ] },
         { list: [
-          '**The logo** replaces the company name wherever a mark is shown: the sign-in page, the menu, the customer portal and the request page (centred under the words Service Operations (Ops)), and the top of every PDF report, quote and purchase order (the logo alone).',
+          '**The logo** replaces the company name wherever a mark is shown: the sign-in page, the menu, the customer portal and the request page (centred under the words Helmsman), and the top of every PDF report, quote and purchase order (the logo alone).',
           '**The company name** is used in page titles, page and PDF footers, the "From" block of quotes and LPOs, and Excel titles; with no logo it is shown in place of one.',
           '**Recolour the logo to match each person\'s theme** (next to the company name, on by default): the dark parts of the logo take the theme colour and white stays white, on screen and in PDFs. Untick it to keep the logo in its own colours everywhere.',
           '**Remove logo** goes back to the product mark. Changes show at once for everyone and are written to the audit log.',

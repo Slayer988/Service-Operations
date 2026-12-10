@@ -748,7 +748,7 @@ test('dashboards render for staff and customers, and the new service form is pre
   const m = new Client(); await m.login(ctx.manager.email);
   let r = await m.get('/service-desk');
   assert.equal(r.status, 200);
-  for (const s of ['Ticket Trend', 'Tickets by Category', 'SLA Compliance', 'My Tickets', 'Service Operations (Ops)']) assert.ok(r.text.includes(s), `dashboard lacks "${s}"`);
+  for (const s of ['Ticket Trend', 'Tickets by Category', 'SLA Compliance', 'My Tickets', 'Helmsman']) assert.ok(r.text.includes(s), `dashboard lacks "${s}"`);
   assert.equal((await m.get('/?tab=resolved')).status, 200);
   assert.equal((await m.get('/tickets?type=incident&view=all')).status, 200);
   assert.ok((await m.get('/tickets/new?category=Email&type=request')).text.includes('<option selected>Email</option>'));

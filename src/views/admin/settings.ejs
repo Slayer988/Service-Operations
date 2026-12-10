@@ -2,7 +2,7 @@
 <h1>Settings</h1>
 <% var qc = s.quote_company || {}; %>
 <section class="card" id="branding"><h2>Company branding</h2>
-<p class="muted">Once a logo is uploaded it replaces the company name on the sign-in page, in the menu, on the customer portal and the request page (centred under the words Service Operations (Ops)), and at the top of every PDF report, quote and purchase order (the logo alone). The company name is used in page titles, page and PDF footers, the "From" block of quotes and LPOs and Excel titles, and in place of the logo when there is none.</p>
+<p class="muted">Once a logo is uploaded it replaces the company name on the sign-in page, in the menu, on the customer portal and the request page (centred under the words Helmsman), and at the top of every PDF report, quote and purchase order (the logo alone). The company name is used in page titles, page and PDF footers, the "From" block of quotes and LPOs and Excel titles, and in place of the logo when there is none.</p>
 <div class="brandset">
   <div class="brandprev"><% if (brand && brand.logo) { %><img class="brandlogo-lg<%= brand.recolor ? ' tint' : '' %>" src="/branding/logo?v=<%= brand.logo.sha.slice(0, 12) %>" alt="Current logo"><small class="muted"><%= brand.logo.width %> × <%= brand.logo.height %> px</small><% } else { %><span class="muted">No logo yet: the product mark is used.</span><% } %></div>
   <div>

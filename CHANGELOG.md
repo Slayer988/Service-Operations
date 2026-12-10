@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.29.0 — the product is now Helmsman, by Telemetry Systems AB
+- **New name:** "Service Operations (Ops)" is now **Helmsman** everywhere it is shown: sign-in page, menu, page footers, the manual, e-mails, PDF and Excel exports, the installer and the service descriptions.
+- **New mark:** a six-spoke ship's wheel (the helm) replaces the hexagon "S", in the menu, on the sign-in page and as the browser-tab icon.
+- **Copyright:** © 2026 Telemetry Systems AB is shown in every page footer, on the sign-in page and under the menu, and in the new NOTICE file. The licence terms (LICENSE) are unchanged.
+- **Upgrading:** a server still using the old default name (`APP_NAME="Service Operations (Ops)"`, and the same name in `MAIL_FROM`) is moved to Helmsman by the installer; a name you set yourself is kept. Technical names stay as they were so upgrades are seamless: the `itsm` service account and database, `/etc/itsm`, `/var/lib/itsm`, the systemd unit names and the archive names (`service-operations-<version>.tar.gz`).
+
 ## 1.28.10 — pages keep their shape when the browser is zoomed in or out
 Browser zoom changes the width a page has: at 150–200% a 1920-pixel screen is only 960–1280 wide, at 50–67% it is 2900–3800 wide. Checked on 30 pages (staff and customer) at 50%, 67%, 100%, 125%, 150% and 200%.
 - **Zoomed out:** the page keeps a readable width (up to 1800 pixels, centred) instead of stretching tiles, charts and tables edge to edge.

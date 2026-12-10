@@ -1,5 +1,5 @@
 [Unit]
-Description=Service Operations (Ops) health check every 5 minutes
+Description=Helmsman health check every 5 minutes
 
 [Timer]
 OnBootSec=3min

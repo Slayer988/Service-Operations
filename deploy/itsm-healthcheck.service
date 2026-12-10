@@ -1,5 +1,5 @@
 [Unit]
-Description=Service Operations (Ops) health check
+Description=Helmsman health check
 
 [Service]
 Type=oneshot

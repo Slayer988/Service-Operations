@@ -1,5 +1,5 @@
 [Unit]
-Description=Service Operations (Ops) restore test (loads the newest backup into a throw-away database)
+Description=Helmsman restore test (loads the newest backup into a throw-away database)
 After=postgresql.service
 
 [Service]

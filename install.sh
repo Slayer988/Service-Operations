@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Service Operations (Ops) installer for Oracle Linux 9 (native install: no containers).
+# Helmsman installer for Oracle Linux 9 (native install: no containers).
 # Installs: Node.js LTS, PostgreSQL 15, Nginx, systemd services (web + worker), firewalld rules, backups, health checks.
 # Safe to run again: it upgrades the code and keeps your settings and database.
 set -euo pipefail
@@ -145,6 +145,8 @@ else
 fi
 # Values that contain spaces must be quoted (the file is read by bash and by systemd); repairs files written by an earlier 1.2.0 pre-release.
 sed -i -E 's#^(MAIL_FROM|APP_NAME)=([^"].*[ ].*)$#\1="\2"#' "$ENV_FILE"
+# 1.29.0: the product is now called Helmsman. A name that was never changed from the old default follows; a name you chose is kept.
+sed -i -E 's#^APP_NAME="Service Operations \(Ops\)"$#APP_NAME="Helmsman"#; s#^MAIL_FROM="Service Operations \(Ops\) <#MAIL_FROM="Helmsman <#' "$ENV_FILE"
 set_env() { if grep -q "^$1=" "$ENV_FILE"; then sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"; else echo "$1=$2" >> "$ENV_FILE"; fi; }
 # A separate key for stored secrets (1.28.1): added once, never overwritten. To rotate it, move the old value to DATA_KEY_PREVIOUS and
 # set a new DATA_KEY; the nightly maintenance re-encrypts everything, then DATA_KEY_PREVIOUS can be removed.
@@ -339,7 +341,7 @@ fi
 
 cat <<DONE
 
-Service Operations (Ops) is installed and running at $SCHEME://$DOMAIN/
+Helmsman is installed and running at $SCHEME://$DOMAIN/
 $SUMMARY
 $PASSNOTE
 $BACKUP_NOTE

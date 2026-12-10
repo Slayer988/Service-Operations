@@ -80,13 +80,13 @@ function pdfText(buf) {
 
 test('a branded PDF carries the logo and the company name; an unbranded one does not', () => {
   const brand = { name: 'Acme Networks Ltd', image: image.forPdf(png(40, 20, 6, () => [0, 100, 200, 255])) };
-  const out = pdf.document({ title: 'Ticket report', appName: 'Service Operations', blocks: [{ type: 'p', text: 'Hello' }], brand }); const outT = pdfText(out);
+  const out = pdf.document({ title: 'Ticket report', appName: 'Helmsman', blocks: [{ type: 'p', text: 'Hello' }], brand }); const outT = pdfText(out);
   assert.match(outT, /\/XObject << \/Im1 \d+ 0 R >>/);
   assert.match(outT, /\/Subtype \/Image/);
   assert.ok(outT.includes('Acme Networks Ltd'));
-  const plain = pdf.document({ title: 'Ticket report', appName: 'Service Operations', blocks: [{ type: 'p', text: 'Hello' }] }).toString('latin1');
+  const plain = pdf.document({ title: 'Ticket report', appName: 'Helmsman', blocks: [{ type: 'p', text: 'Hello' }] }).toString('latin1');
   assert.ok(!plain.includes('/Im1'));
-  const nameOnly = pdf.document({ title: 'T', appName: 'Service Operations', blocks: [], brand: { name: 'Acme Networks Ltd', image: null } }); const nT = pdfText(nameOnly);
+  const nameOnly = pdf.document({ title: 'T', appName: 'Helmsman', blocks: [], brand: { name: 'Acme Networks Ltd', image: null } }); const nT = pdfText(nameOnly);
   assert.ok(nT.includes('Acme Networks Ltd')); assert.ok(!nT.includes('/Im1'));
 });
 

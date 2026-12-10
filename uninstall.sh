@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes the Service Operations (Ops) application. Your database, uploaded files and backups are kept unless you add --purge-data.
+# Removes the Helmsman application. Your database, uploaded files and backups are kept unless you add --purge-data.
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run as root." >&2; exit 1; }
 cd /   # never run from inside /opt/itsm, which is about to be deleted

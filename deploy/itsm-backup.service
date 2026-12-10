@@ -1,5 +1,5 @@
 [Unit]
-Description=Service Operations (Ops) backup
+Description=Helmsman backup
 After=postgresql.service
 
 [Service]

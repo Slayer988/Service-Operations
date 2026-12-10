@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Service Operations (Ops) backup
+Description=Daily Helmsman backup
 
 [Timer]
 OnCalendar=*-*-* 02:30:00

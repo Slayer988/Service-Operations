@@ -1,0 +1,7 @@
+Helmsman
+Copyright (c) 2026 Telemetry Systems AB.
+
+Helmsman (formerly "Service Operations (Ops)") is a multi-tenant service operations platform:
+service desk, SLAs, customer portal, contracts, tenders, pipeline, projects, procurement and finance.
+
+The licence terms are in the LICENSE file. Third-party packages in node_modules keep their own copyright and licences.

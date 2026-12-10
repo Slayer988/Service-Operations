@@ -1,5 +1,5 @@
 [Unit]
-Description=Service Operations (Ops) - background worker (e-mail, SLA watch, renewals)
+Description=Helmsman - background worker (e-mail, SLA watch, renewals)
 After=network.target postgresql.service itsm-web.service
 Requires=postgresql.service
 

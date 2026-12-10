@@ -1,4 +1,6 @@
-# Service Operations (Ops)
+# Helmsman
+
+Copyright © 2026 Telemetry Systems AB. See [NOTICE](NOTICE) and [LICENSE](LICENSE).
 
 [![Tests](https://github.com/Slayer988/Service-Operations/actions/workflows/ci.yml/badge.svg)](https://github.com/Slayer988/Service-Operations/actions/workflows/ci.yml)
 
@@ -98,13 +100,13 @@ configured minutes) supervisors get one e-mail alert, the dashboard shows a red 
 
 ### 3a. Microsoft 365 / Exchange Online (Graph) – recommended for shared mailboxes
 No passwords, no IMAP. The application signs in as itself (client credentials) and reads only the mailboxes you allow.
-1. Entra admin centre → *App registrations* → New: name "Service Operations (Ops)", single tenant. Note the **Directory (tenant) ID** and **Application (client) ID**.
+1. Entra admin centre → *App registrations* → New: name "Helmsman", single tenant. Note the **Directory (tenant) ID** and **Application (client) ID**.
 2. *Certificates & secrets* → New client secret → copy the **value** and paste it into **Client secret** on the mailbox form. Secrets expire: put the expiry date in your calendar.
 3. *API permissions* → Microsoft Graph → **Application** permissions → **Mail.Read** (add **Mail.ReadWrite** only if you want "mark processed mail as read") → *Grant admin consent*.
 4. **Limit the app to the shared mailboxes** (otherwise Mail.Read allows every mailbox in the tenant). Classic method in Exchange Online PowerShell:
    ```powershell
    New-DistributionGroup -Name "ServiceDesk-Mailboxes" -Type Security -Members help@contoso.com,security@contoso.com
-   New-ApplicationAccessPolicy -AppId <client-id> -PolicyScopeGroupId ServiceDesk-Mailboxes@contoso.com -AccessRight RestrictAccess -Description "Service Operations (Ops)"
+   New-ApplicationAccessPolicy -AppId <client-id> -PolicyScopeGroupId ServiceDesk-Mailboxes@contoso.com -AccessRight RestrictAccess -Description "Helmsman"
    Test-ApplicationAccessPolicy -Identity help@contoso.com -AppId <client-id>
    ```
    Microsoft is replacing this with "RBAC for Applications"; use whichever your tenant offers. Shared mailboxes need no licence for this.

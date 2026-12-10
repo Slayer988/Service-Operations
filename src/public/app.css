@@ -1,4 +1,4 @@
-/* Service Operations (Ops). No inline styles anywhere (strict CSP): colours and sizes live here.
+/* Helmsman. No inline styles anywhere (strict CSP): colours and sizes live here.
    Colours are variables; the default is the green theme, and html[data-theme=...] blocks at the end of this file override them. */
 :root{
   --bg:#f3f6f3;--fg:#0f1a12;--mut:#5d6b61;--card:#fff;--line:#e2e8e3;
@@ -21,7 +21,7 @@ h1{font-size:22px;margin:2px 0 12px;font-weight:700;color:var(--title)}h2{font-s
 .shell{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 .sidebar{background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
 .brandblock{background:var(--brand);color:var(--brand-fg);display:flex;align-items:center;gap:12px;padding:18px 20px;min-height:92px;position:relative;overflow:hidden;text-decoration:none;flex:none}
-.brandblock .logo{width:40px;height:40px;flex:none;stroke:var(--brand-fg)}
+.brandblock .logo{width:40px;height:40px;flex:none;stroke:var(--acc);color:var(--brand-fg)}
 .brandblock b{font-size:19px;line-height:1.15;font-weight:700;position:relative;z-index:1}
 .brandblock .motif{position:absolute;right:0;top:0;bottom:0;width:110px;pointer-events:none}
 .sidenav{padding:12px 10px 6px;flex:1}
@@ -231,7 +231,7 @@ body.plain{background:var(--brand)}
   .slarow{grid-template-columns:96px 1fr 48px}
 }
 .sprite{position:absolute;width:0;height:0;overflow:hidden}
-.ic.logo{stroke-width:1.5}
+.ic.logo{stroke-width:2.3;stroke-linecap:round}
 .loginhero .brandline{display:flex;align-items:center;gap:18px}
 .loginhero .brandline .logo{width:64px;height:64px;flex:none}
 .loginhero .brandline b{font-size:clamp(30px,3.4vw,44px);line-height:1.1;font-weight:700;letter-spacing:-.01em}

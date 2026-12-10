@@ -5,11 +5,12 @@ const path = require('path');
 function bool(v, d) { if (v === undefined || v === '') return d; return ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase()); }
 function int(v, d) { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; }
 
-const appName = (process.env.APP_NAME || 'Service Operations (Ops)').slice(0, 60);
+const appName = (process.env.APP_NAME || 'Helmsman').slice(0, 60);
 const baseUrl = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
 
 const config = {
   appName,
+  copyright: '© 2026 Telemetry Systems AB', // 1.29.0: the product is Helmsman by Telemetry Systems AB
   version: require('../package.json').version,
   env: process.env.NODE_ENV || 'production',
   port: int(process.env.PORT, 3000),

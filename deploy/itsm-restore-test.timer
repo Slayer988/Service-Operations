@@ -1,5 +1,5 @@
 [Unit]
-Description=Monthly restore test of the newest Service Operations (Ops) backup
+Description=Monthly restore test of the newest Helmsman backup
 
 [Timer]
 OnCalendar=*-*-01 04:30:00

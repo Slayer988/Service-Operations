@@ -1,5 +1,5 @@
 [Unit]
-Description=Service Operations (Ops) - web application
+Description=Helmsman - web application
 After=network.target postgresql.service
 Requires=postgresql.service
 
