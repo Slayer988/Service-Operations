@@ -9,6 +9,13 @@
   <a class="tile<%= sum.overdue.n ? ' alert' : '' %><%= f.status === 'overdue' ? ' on' : '' %>" href="<%= base %>status=overdue"><b><%= sum.overdue.n %></b><span class="tl">Overdue</span><span><%= sum.overdue.n ? fmtBy(sum.overdue.by) : 'past the due date' %></span></a>
   <a class="tile<%= f.status === 'paid' ? ' on' : '' %>" href="<%= base %>status=paid"><b><%= sum.received.n %></b><span class="tl">Received this month</span><span><%= sum.received.n ? fmtBy(sum.received.by) : 'payments' %></span></a>
 </div>
+<% if (quotesWaiting.length && !f.customer) { %>
+<section class="card" id="quotes-waiting"><h2>Accepted quotes not yet invoiced</h2>
+<table class="grid"><thead><tr><th>Quote</th><th>Customer</th><th>For</th><th class="num">Total</th><th>Accepted</th><% if (canManage) { %><th></th><% } %></tr></thead><tbody>
+<% quotesWaiting.forEach(function (r) { %><tr><td><a href="/quotes/<%= r.id %>"><%= r.ref %><%= r.revision > 1 ? ' R' + r.revision : '' %></a></td><td><%= r.customer_name %></td><td><%= r.title %></td><td class="num"><%= r.currency %> <%= money(r.total) %></td><td><%= r.decided_at ? fmt.date(r.decided_at) : '—' %></td>
+<% if (canManage) { %><td><a href="/invoices/new?customer=<%= r.customer_id %>&quote=<%= r.id %>">Invoice it</a></td><% } %></tr><% }) %></tbody></table>
+<p class="muted">A quote sent but not yet marked accepted is invoiced from its own page: Accepted: invoice it.</p></section>
+<% } %>
 <% if (unbilled.length && !f.customer) { %>
 <section class="card"><h2>Chargeable time not yet invoiced</h2>
 <table class="grid"><thead><tr><th>Customer</th><th class="num">Time</th><th class="num">Tickets</th><th>Since</th><% if (canManage) { %><th></th><% } %></tr></thead><tbody>

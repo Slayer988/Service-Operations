@@ -59,11 +59,11 @@ function document(opts) {
   const pages = []; let ops = []; let y = 0;
   // company branding (services/branding.js): a white band above the title bar on every page with the logo alone, or the company name when there is no logo
   const brand = opts.brand && (opts.brand.image || opts.brand.name) ? opts.brand : null;
-  const band = brand ? 48 : 0;
+  const band = brand ? (brand.image ? 76 : 48) : 0;   // 1.29.1: room for the logo at a readable size
   const top = PH - 52 - band;
   let logo = null;
   if (brand && brand.image) {
-    const maxH = 36; const maxW = 200; const k = Math.min(maxH / brand.image.height, maxW / brand.image.width);
+    const maxH = 58; const maxW = 260; const k = Math.min(maxH / brand.image.height, maxW / brand.image.width);
     logo = { w: brand.image.width * k, h: brand.image.height * k };
   }
   function newPage() {

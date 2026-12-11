@@ -110,6 +110,28 @@ async function billable(db, customerId, upto, user = null) {
   return { instalments, quotes, time };
 }
 
+/**
+ * 1.29.1: can this quote be invoiced, and if not, why: { invoice: {id, ref} | null, can: 'invoice' | 'accept' | null, reason }.
+ * 'accept' = sent (or expired) and the customer has said yes: it is marked accepted and invoiced in one step.
+ */
+async function quoteInvoicing(db, quote) {
+  const inv = (await db.query(`select id, ref, status from invoices where quote_id = $1 and status <> 'cancelled' order by id desc limit 1`, [quote.id])).rows[0] || null;
+  if (inv) return { invoice: inv, can: null, reason: '' };
+  if (!quote.customer_id) return { invoice: null, can: null, reason: `This quote is for ${quote.prospect || 'a prospect'}, not a customer. Invoices go to customers: add them on the Customers page, then make a new quote for the customer (Revise copies the lines).` };
+  if (quote.status === 'accepted') return { invoice: null, can: 'invoice', reason: '' };
+  if (quote.status === 'sent' || quote.status === 'expired') return { invoice: null, can: 'accept', reason: '' };
+  if (quote.status === 'draft') return { invoice: null, can: null, reason: 'Still a draft: send it to the customer first. Once they accept it, it can be invoiced.' };
+  return { invoice: null, can: null, reason: `A ${quote.status} quote cannot be invoiced.` };
+}
+
+/** Accepted quotes of customers that are on no invoice yet (for the invoices page). */
+async function quotesToInvoice(db) {
+  return (await db.query(`select qu.id, qu.ref, qu.revision, qu.title, qu.currency, qu.total, qu.decided_at, c.id as customer_id, c.name as customer_name
+                            from quotes qu join customers c on c.id = qu.customer_id
+                           where qu.status = 'accepted' and not exists (select 1 from invoices i where i.quote_id = qu.id and i.status <> 'cancelled')
+                           order by qu.decided_at desc nulls last, qu.id desc limit 50`)).rows;
+}
+
 /** Unbilled chargeable time per customer (for the invoices page). */
 async function unbilledTime(db) {
   return (await db.query(`select c.id, c.name, sum(tt.minutes)::int as minutes, count(distinct t.id)::int as tickets, min(tt.work_date) as since
@@ -398,5 +420,5 @@ function toPdf(inv, rows, pays, s, palette, brand) {
   });
 }
 
-module.exports = { STATUSES, STATUS_LABELS, METHODS, OPEN, listSettings, readHeader, readPayment, get, lines, payments, events, billed, billable, unbilledTime, defaults, create,
+module.exports = { STATUSES, STATUS_LABELS, METHODS, OPEN, listSettings, readHeader, readPayment, get, lines, payments, events, billed, billable, unbilledTime, quoteInvoicing, quotesToInvoice, defaults, create,
   updateHeader, saveLines, issue, cancel, addPayment, removePayment, summary, toPdf, addDays, hours };

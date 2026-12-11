@@ -56,7 +56,7 @@ router.get('/invoices', ...view, wrap(async (req, res) => {
   const rows = (await q(LIST(where.join(' and '), dn), params)).rows;
   res.render('staff/invoices', { title: 'Invoices', rows, f, INV, money: Q.fmtMoney, canManage: perms.can(req.user, 'invoice.manage'),
     customers: (await q('select id, name from customers order by name')).rows, sum: await INV.summary(db0, d, f.customer || null),
-    unbilled: await INV.unbilledTime(db0), showTime: T.show });
+    unbilled: await INV.unbilledTime(db0), quotesWaiting: await INV.quotesToInvoice(db0), money: Q.fmtMoney, showTime: T.show });
 }));
 
 router.get('/invoices/export', ...view, wrap(async (req, res) => {

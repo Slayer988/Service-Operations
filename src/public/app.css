@@ -698,7 +698,7 @@ table.kv.budget tr.strong th,table.kv.budget tr.strong td{font-weight:700}
 td.num.bad,td.bad{color:var(--bad)}
 @media (max-width:600px){
   /* long amounts (UGX 70,800,000.00) in the figure boxes wrap instead of widening the page */
-  .kpi .kv.sm{font-size:18px;flex-wrap:wrap;overflow-wrap:anywhere;min-width:0}
+  .kpi .kv.sm{font-size:18px;flex-wrap:wrap;overflow-wrap:normal;min-width:0}
   .kpi{min-width:0}
 }
 
@@ -778,7 +778,7 @@ details.extra label{font-weight:400;font-size:12.5px;display:flex;gap:6px;align-
 .topbar>.welcome,.topbar>.tools{flex:none}
 /* long figures in the figure boxes wrap inside the box at any zoom instead of pushing the page sideways */
 .kpi,.kpi>div,.optile{min-width:0}
-.kpi .kv{flex-wrap:wrap;overflow-wrap:anywhere}
+.kpi .kv{flex-wrap:wrap;overflow-wrap:normal}
 /* figure tiles in balanced rows (6 as 6, 3+3 or 2+2+2; 5 as 5 or 3+2; 4 as 4 or 2+2), decided by the width the page really has */
 .content{container-type:inline-size;container-name:page}
 .kpis:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -795,3 +795,6 @@ details.extra label{font-weight:400;font-size:12.5px;display:flex;gap:6px;align-
 /* wide tables scroll sideways inside their own box (app.js wraps each one), never the whole page */
 .tablewrap{overflow-x:auto;max-width:100%}
 .tablewrap>table.grid{display:table}
+/* 1.29.2: an amount never breaks inside the number: it wraps after the currency and the type shrinks with the tile */
+.kpi .kv.sm{font-size:min(22px,7.4cqi);white-space:normal}
+.kpi .kv.sm{word-break:keep-all}

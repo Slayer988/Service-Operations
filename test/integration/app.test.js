@@ -3185,3 +3185,39 @@ test('1.28.9 the user guide videos: each person sees theirs, customers only the 
     fs.rmSync(config.videoDir, { recursive: true, force: true }); config.videoDir = keep;
   }
 });
+
+test('1.29.1 quote to invoice: the quote page always says whether and how it can be invoiced; a sent quote is accepted and invoiced in one step', async () => {
+  const { A } = ctx;
+  const finU = await mkUser('fin291q@t.local', 'Fin 291q', 'staff', 'finance'); const fin = new Client(); await fin.login(finU.email);
+  const bdU = await mkUser('bd291q@t.local', 'BD 291q', 'staff', 'bd_manager'); const bd = new Client(); await bd.login(bdU.email);
+  const mkQ = async (ref, status, customer, prospect = '') => (await q(`insert into quotes (ref, customer_id, prospect, title, currency, status, owner_id, tax_rate, subtotal, tax_total, total)
+    values ($1, $2, $3, 'Wi-Fi survey ' || $1, 'UGX', $4, $5, 18, 1000000, 180000, 1180000) returning id`, [ref, customer, prospect, status, bdU.id])).rows[0];
+  const sent = await mkQ('QUO-T29101', 'sent', A.c.id); const draft = await mkQ('QUO-T29102', 'draft', A.c.id);
+  const prospect = await mkQ('QUO-T29103', 'sent', null, 'Savannah Test Ltd'); const accepted = await mkQ('QUO-T29104', 'accepted', A.c.id);
+  for (const x of [sent, draft, prospect, accepted]) await q(`insert into quote_lines (quote_id, position, description, quantity, unit, unit_price, line_total) values ($1, 1, 'Survey', 1, 'job', 1000000, 1000000)`, [x.id]);
+
+  let page = (await fin.get(`/quotes/${sent.id}`)).text;
+  assert.ok(page.includes(`action="/quotes/${sent.id}/invoice"`) && page.includes('Accepted: invoice it'), 'a sent quote: accept and invoice');
+  assert.ok((await fin.get(`/quotes/${draft.id}`)).text.includes('Still a draft: send it to the customer first'));
+  assert.ok((await fin.get(`/quotes/${prospect.id}`)).text.includes('for Savannah Test Ltd, not a customer'));
+  page = (await fin.get(`/quotes/${accepted.id}`)).text;
+  assert.ok(page.includes(`href="/invoices/new?customer=${A.c.id}&amp;quote=${accepted.id}"`) || page.includes(`href="/invoices/new?customer=${A.c.id}&quote=${accepted.id}"`), 'an accepted quote: Invoice this quote');
+  assert.ok((await fin.get('/invoices')).text.includes('Accepted quotes not yet invoiced') , 'the invoices page lists accepted quotes waiting');
+
+  // those who do not raise invoices are told finance can, and cannot do it themselves
+  assert.ok((await bd.get(`/quotes/${accepted.id}`)).text.includes('finance can invoice it now'));
+  assert.equal((await bd.post(`/quotes/${sent.id}/invoice`, {})).status, 403);
+  assert.equal((await fin.post(`/quotes/${draft.id}/invoice`, {})).location, `/quotes/${draft.id}`, 'a draft is refused with the reason');
+
+  // accept and invoice: the quote is accepted, and the new invoice page has it chosen
+  const r = await fin.post(`/quotes/${sent.id}/invoice`, {});
+  assert.equal(r.location, `/invoices/new?customer=${A.c.id}&quote=${sent.id}`);
+  assert.equal((await q('select status from quotes where id = $1', [sent.id])).rows[0].status, 'accepted');
+  assert.match((await fin.get(r.location)).text, new RegExp(`value="${sent.id}" id="q${sent.id}" checked`));
+  const made = await fin.post('/invoices', { customer_id: String(A.c.id), currency: 'UGX', quote: String(sent.id), title: '', tax_rate: '18', tax_label: 'VAT', issue_date: '', due_date: '' });
+  const invId = Number(made.location.split('/').pop());
+  assert.equal(Number((await q('select total from invoices where id = $1', [invId])).rows[0].total), 1180000);
+  page = (await fin.get(`/quotes/${sent.id}`)).text;
+  assert.ok(page.includes(`href="/invoices/${invId}"`) && !page.includes('Invoice this quote'), 'once invoiced, the quote links to its invoice');
+  assert.equal((await fin.post(`/quotes/${sent.id}/invoice`, {})).location, `/invoices/${invId}`);
+});

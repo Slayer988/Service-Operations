@@ -20,7 +20,7 @@ async function get(db) {
   const company = await settings.get(db, 'quote_company', {});
   const name = company && typeof company.name === 'string' ? company.name.trim() : '';
   const row = (await db.query('select sha256, mime, width, height from branding_assets where id = 1')).rows[0];
-  const recolor = (await settings.get(db, 'branding_logo_recolor', true)) !== false;
+  const recolor = (await settings.get(db, 'branding_logo_recolor', false)) === true; // 1.29.1: off unless chosen (the themes now use the company colours)
   cache = { at: Date.now(), name, displayName: name || config.appName, recolor, logo: row ? { sha: row.sha256, mime: row.mime, width: row.width, height: row.height } : null };
   return cache;
 }

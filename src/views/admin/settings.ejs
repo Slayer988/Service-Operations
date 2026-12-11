@@ -18,7 +18,7 @@
 <form method="post" action="/admin/settings"><%- include('../partials/csrf') %>
 <section class="card"><h2>Company name</h2>
 <p><label for="quote_company_name">Company name <small class="muted">(empty = the product name, <%= appName %>)</small></label><input id="quote_company_name" name="quote_company_name" maxlength="120" value="<%= qc.name || '' %>"></p>
-<p><label class="inline"><input type="checkbox" name="branding_logo_recolor" value="1" <%= s.branding_logo_recolor === false ? '' : 'checked' %>> Recolour the logo to match each person's theme</label>
+<p><label class="inline"><input type="checkbox" name="branding_logo_recolor" value="1" <%= s.branding_logo_recolor === true ? 'checked' : '' %>> Recolour the logo to match each person's theme</label>
 <small>Dark parts of the logo take the theme colour (teal, green, blue or orange) and white stays white, on screen and in every PDF. Untick to always show the logo in its own colours.</small></p></section>
 <section class="card"><h2>Priority (impact × urgency)</h2>
 <table class="grid compact"><thead><tr><th>Impact \ Urgency</th><th>High</th><th>Medium</th><th>Low</th></tr></thead><tbody>

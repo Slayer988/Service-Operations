@@ -9,6 +9,7 @@ const reporting = require('../lib/reporting');
 const tickets = require('../services/tickets');
 const Q = require('../services/quotes');
 const A = require('../services/approvals');
+const INV = require('../services/invoices');
 /** May this person decide the waiting approval shown on the page? */
 const apDecider = (user, ap, ownerId) => A.mayDecide(user, ap, ownerId);
 const { wrap } = require('./util');
@@ -97,7 +98,23 @@ router.get('/quotes/:id(\\d+)', ...view, load(async (req, res, quote) => {
     title: Q.label(quote), quote, lines, events: await Q.events(db0, quote.id), revisions: await Q.revisions(db0, quote.ref), Q, canManage,
     editable: canManage && quote.status === 'draft', moves, ap, apHistory, apDecider: apDecider(req.user, ap, quote.owner_id), A, roleLabels: perms.ROLE_LABELS, revisable: canManage && Q.REVISABLE.includes(quote.status),
     blankRows: Math.max(3, 8 - lines.length), money: Q.fmtMoney, ...(await formData()),
+    invoicing: await INV.quoteInvoicing(db0, quote),
   });
+}));
+
+// 1.29.1: the customer said yes to a sent quote: mark it accepted and go straight to the new invoice with its lines
+router.post('/quotes/:id(\\d+)/invoice', requireStaff, requirePerm('invoice.manage'), load(async (req, res, quote) => {
+  const st = await INV.quoteInvoicing(db0, quote);
+  if (st.invoice) { req.flash('success', `${Q.label(quote)} is already on invoice ${st.invoice.ref}.`); return res.redirect(`/invoices/${st.invoice.id}`); }
+  if (!st.can) { req.flash('error', st.reason); return res.redirect(`/quotes/${quote.id}`); }
+  if (st.can === 'accept') {
+    try { await tx((db) => Q.setStatus(db, quote, 'accepted', req.user, { note: 'Accepted by the customer; invoiced.', updateOpportunity: true }, req.ip)); } catch (err) {
+      if (!(err instanceof tickets.UserError)) throw err;
+      req.flash('error', err.userMessage); return res.redirect(`/quotes/${quote.id}`);
+    }
+    req.flash('success', `${Q.label(quote)} marked accepted. Check the invoice details below, then create the draft.`);
+  }
+  return res.redirect(`/invoices/new?customer=${quote.customer_id}&quote=${quote.id}`);
 }));
 
 router.post('/quotes/:id(\\d+)', ...manage, load(async (req, res, quote) => {

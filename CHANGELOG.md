@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.29.2 — quote to invoice made visible; the logo in its own colours
+- **Every quote says whether it can be invoiced**, for those who raise invoices: an accepted quote has **Invoice this quote**; a sent (or expired) quote has **Accepted: invoice it**, which marks it accepted by the customer and opens the new invoice with the quote's lines; once invoiced, the quote links to its invoice. A draft, a quote for a prospect (not yet a customer) or a closed quote says why it cannot be invoiced. Sales staff see "finance can invoice it now" on an accepted quote.
+- **Invoices** lists the accepted quotes not yet invoiced, each with Invoice it.
+- **The logo is printed larger** on PDFs (up to 58 pt high) and **in its own colours**: recolouring to the theme is now off by default (the themes use the company colours); Settings, Company can still turn it on.
+
 ## 1.29.1 — the Telemetry Systems AB greens, two themes, house fonts in every document
 - **Two themes:** Service Green (now the default) and Match Device. Default, Sunset Orange and Ocean Blue are gone; anyone who had chosen one now sees Service Green.
 - **The logo's greens:** Service Green and Match Device use the colours of the Telemetry Systems AB logo: stamp green `#056013`, underline green `#1e7001`, near-black `#050902` (and lighter greens of the same hue in dark mode). PDFs and Excel files use them too, and so does the tab icon.
