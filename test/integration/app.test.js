@@ -790,36 +790,37 @@ test('administration: Settings, Users and Audit are not in the menu; the Adminis
   assert.equal((await ag.get('/mail')).status, 403);
 });
 
-test('themes: five, changed only with the switch next to the bell; bad values are refused', async () => {
+test('themes: two, changed only with the switch next to the bell; bad values are refused', async () => {
   const m = new Client(); await m.login(ctx.manager.email);
   let home = (await m.get('/service-desk')).text;
-  assert.ok(home.includes('<html lang="en" data-theme="default">'), 'Default until a person chooses');
-  // the switch lists the five themes; the user menu and My account no longer offer any
+  assert.ok(home.includes('<html lang="en" data-theme="green">'), 'Service Green until a person chooses');
+  // the switch lists the two themes; the user menu and My account no longer offer any
   const sw = /<details class="pop themeswitch">[\s\S]*?<\/details>/.exec(home)[0];
-  for (const label of ['Default', 'Service Green', 'Sunset Orange', 'Match Device', 'Ocean Blue']) assert.ok(sw.includes(label), label);
-  assert.ok(!sw.includes('Midnight Dark'), 'Midnight Dark was removed');
+  for (const label of ['Service Green', 'Match Device']) assert.ok(sw.includes(label), label);
+  for (const gone of ['Midnight Dark', 'Default', 'Sunset Orange', 'Ocean Blue']) assert.ok(!sw.includes(gone), `${gone} was removed`);
   assert.ok(!/Violet|Graphite/.test(home));
   assert.ok(home.includes('href="#i-logo"') && home.includes('/static/favicon.svg'), 'new brand icon and tab icon');
   assert.equal((await fetch(base + '/static/favicon.svg')).status, 200);
-  assert.equal((sw.match(/name="theme"/g) || []).length, 5);
+  assert.equal((sw.match(/name="theme"/g) || []).length, 2);
   assert.ok(!(await m.get('/account')).text.includes('Appearance'));
-  let r = await m.post('/account/theme', { theme: 'ocean', back: '/tickets?type=incident' });
+  let r = await m.post('/account/theme', { theme: 'auto', back: '/tickets?type=incident' });
   assert.equal(r.status, 302); assert.equal(r.location, '/tickets?type=incident');
-  assert.equal((await q('select theme from users where id = $1', [ctx.manager.id])).rows[0].theme, 'ocean');
-  assert.ok((await m.get('/service-desk')).text.includes('data-theme="ocean"'));
+  assert.equal((await q('select theme from users where id = $1', [ctx.manager.id])).rows[0].theme, 'auto');
+  assert.ok((await m.get('/service-desk')).text.includes('data-theme="auto"'));
   assert.ok(Object.keys(m.jar).includes('itsm.theme'), 'remembered in the browser for the sign-in page');
-  assert.ok((await new Client().get('/login')).text.includes('data-theme="default"'));        // another browser is unaffected
-  assert.equal((await m.post('/account/theme', { theme: 'ocean', back: '//evil.example' })).location, '/');
-  for (const bad of ['neon', 'violet', 'slate', 'DEFAULT', '', 'midnight']) { await m.post('/account/theme', { theme: bad }); assert.equal((await q('select theme from users where id = $1', [ctx.manager.id])).rows[0].theme, 'ocean', bad); }
+  assert.ok((await new Client().get('/login')).text.includes('data-theme="green"'));        // another browser is unaffected
+  assert.equal((await m.post('/account/theme', { theme: 'auto', back: '//evil.example' })).location, '/');
+  for (const bad of ['neon', 'violet', 'slate', 'DEFAULT', '', 'midnight', 'default', 'ocean', 'sunset']) { await m.post('/account/theme', { theme: bad }); assert.equal((await q('select theme from users where id = $1', [ctx.manager.id])).rows[0].theme, 'auto', bad); }
   await assert.rejects(q(`update users set theme = 'violet' where id = $1`, [ctx.manager.id]), (e) => e.code === '23514');
   await assert.rejects(q(`update users set theme = 'midnight' where id = $1`, [ctx.manager.id]), (e) => e.code === '23514');
-  for (const t of ['ocean', 'auto', 'sunset', 'green', 'default']) { await m.post('/account/theme', { theme: t }); assert.ok((await m.get('/service-desk')).text.includes(`data-theme="${t}"`), t); }
+  await assert.rejects(q(`update users set theme = 'ocean' where id = $1`, [ctx.manager.id]), (e) => e.code === '23514');
+  for (const t of ['auto', 'green']) { await m.post('/account/theme', { theme: t }); assert.ok((await m.get('/service-desk')).text.includes(`data-theme="${t}"`), t); }
   const u = new Client(); await u.login(ctx.aUser.email);                                             // customers have the switch too
-  assert.equal((await u.post('/account/theme', { theme: 'sunset' })).status, 302);
-  assert.ok((await u.get('/portal')).text.includes('data-theme="sunset"'));
+  assert.equal((await u.post('/account/theme', { theme: 'auto' })).status, 302);
+  assert.ok((await u.get('/portal')).text.includes('data-theme="auto"'));
   await q('update users set theme = null where id = any($1)', [[ctx.manager.id, ctx.aUser.id]]);
   const anon = new Client(); anon.token = await anon.csrf('/login');
-  const ar = await anon.post('/account/theme', { theme: 'ocean' });
+  const ar = await anon.post('/account/theme', { theme: 'auto' });
   assert.equal(ar.status, 302); assert.ok(ar.location.startsWith('/login'));
 });
 
@@ -830,7 +831,7 @@ test('the side menu collapses to icons (remembered), and error pages carry a col
   assert.ok(/<a href="\/tickets\?view=mine"[^>]*title="My Requests"/.test(open), 'every menu link has a tooltip for icon-only mode');
   const r = await fetch(base + '/', { headers: { cookie: `${m.cookie()}; itsm.nav=collapsed` }, redirect: 'manual' });
   const t = await r.text();
-  assert.ok(t.includes('<html lang="en" data-theme="default" data-nav="collapsed">') && t.includes('aria-expanded="false"'));
+  assert.ok(t.includes('<html lang="en" data-theme="green" data-nav="collapsed">') && t.includes('aria-expanded="false"'));
   // error codes: 404 blue "missing", 403 red "deny"; the code is shown
   const nf = await m.get('/no-such-page'); assert.equal(nf.status, 404);
   assert.ok(/class="errc missing"[^>]*>404</.test(nf.text));
@@ -1736,8 +1737,7 @@ test('1.17.0 quotes: made from an opportunity, priced lines with VAT, sent, revi
   assert.match(pdfRes.headers.get('content-disposition'), /attachment; filename="QUO-\d{6}\.pdf"/);
   const buf = Buffer.from(await pdfRes.arrayBuffer());
   assert.equal(buf.subarray(0, 5).toString(), '%PDF-');
-  const zlib = require('zlib'); let printed = '';
-  for (const m of buf.toString('latin1').matchAll(/stream\n([\s\S]*?)\nendstream/g)) { try { printed += zlib.inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1'); } catch (_) { /* not a page */ } }
+  const printed = require('../pdftext')(buf);
   assert.ok(printed.includes('Firewall appliance') && printed.includes('10,443.00') && printed.includes('DRAFT'), 'the PDF has the lines and total, and says draft');
   assert.ok(!printed.includes('secret-margin-note'), 'internal notes are never printed');
   // send (after approval); a sent quote is fixed
@@ -1983,8 +1983,7 @@ test('1.21.0 purchase orders: raised by procurement against a supplier quote and
   const res = await fetch(`${base}/lpo/${id}/pdf`, { headers: { cookie: b.cookie() } });
   assert.equal(res.status, 200); assert.equal(res.headers.get('content-type'), 'application/pdf');
   const buf = Buffer.from(await res.arrayBuffer()); assert.equal(buf.subarray(0, 5).toString(), '%PDF-');
-  const zlib = require('zlib'); let printed = '';
-  for (const mm of buf.toString('latin1').matchAll(/stream\n([\s\S]*?)\nendstream/g)) { try { printed += zlib.inflateSync(Buffer.from(mm[1], 'latin1')).toString('latin1'); } catch (_) { /* not a page */ } }
+  const printed = require('../pdftext')(buf);
   assert.ok(printed.includes('Local Purchase Order LPO-') && printed.includes('Kilimanjaro Cabling 21') && printed.includes('13,546.40') && printed.includes('your quote Q-21') && printed.includes('DRAFT'));
   assert.ok(!printed.includes('secret-buyer-note'));
   // issue (after approval); then fixed
@@ -2020,7 +2019,7 @@ test("1.21.1 downloaded documents take the colours of the person's theme", async
   const buyer = (await q(`select * from users where email = 'buyer21@t.local'`)).rows[0];
   const po = (await q(`select id from purchase_orders order by id desc limit 1`)).rows[0];
   const c = new Client(); await c.login(buyer.email);
-  for (const theme of ['sunset', 'ocean']) {
+  for (const theme of ['green', 'auto']) {
     await c.post('/account/theme', { theme });
     const res = await fetch(`${base}/lpo/${po.id}/pdf`, { headers: { cookie: c.cookie() } });
     const pdfText = content(Buffer.from(await res.arrayBuffer()));
@@ -2042,7 +2041,7 @@ test('1.22.0 company branding: logo upload, served to the sign-in page and the m
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(40, 0); ihdr.writeUInt32BE(20, 4); ihdr[8] = 8; ihdr[9] = 6;
   const rows = Buffer.concat(Array.from({ length: 20 }, (_, y) => Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: 40 }, (_, x) => Buffer.from([200, x * 5, y * 10, x < 3 ? 0 : 255])))])));
   const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
-  const text = (buf) => { const s = buf.toString('latin1'); let all = s; const re = /stream\r?\n/g; let m; while ((m = re.exec(s))) { try { all += zlib.inflateSync(buf.subarray(m.index + m[0].length, s.indexOf('endstream', m.index))).toString('latin1'); } catch (_) { /* image */ } } return all; };
+  const text = require('../pdftext');
 
   // a platform administrator must have two-step set up, otherwise every page sends them to /account/mfa (also a 302)
   await asAdmin(async (a) => {
@@ -2062,11 +2061,11 @@ test('1.22.0 company branding: logo upload, served to the sign-in page and the m
   assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/admin/settings#branding');
   const served = await fetch(`${base}/branding/logo`);
   assert.equal(served.status, 200); assert.equal(served.headers.get('content-type'), 'image/png'); assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
-  assert.ok(Buffer.from(await served.arrayBuffer()).equals(PNG), 'served byte for byte, without signing in');
+  assert.ok(Buffer.from(await served.arrayBuffer()).equals(require('../../src/lib/image').tidyLogo(PNG).buf), 'served (tidied, 1.29.1) without signing in');
   assert.equal((await fetch(`${base}/branding/logo`, { headers: { 'if-none-match': served.headers.get('etag') } })).status, 304);
   await branding.setName({ query: q }, 'Acme Networks Uganda Ltd');
   const login = (await new Client().get('/login')).text;
-  assert.ok(login.includes('class="signin-logo tint" src="/branding/logo?v=') && login.includes('id="logo-tint-default"') && login.includes('Acme Networks Uganda Ltd'), 'the sign-in page shows the logo and the company name');
+  assert.ok(login.includes('class="signin-logo tint" src="/branding/logo?v=') && login.includes('id="logo-tint-green"') && login.includes('Acme Networks Uganda Ltd'), 'the sign-in page shows the logo and the company name');
   const home = (await a.get('/service-desk')).text;
   assert.ok(home.includes('class="logotile"') && /<title>[^<]*Acme Networks Uganda Ltd/.test(home), 'the menu and page titles carry the brand');
   // reports carry the logo and name

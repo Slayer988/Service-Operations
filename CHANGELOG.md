@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.29.1 — the Telemetry Systems AB greens, two themes, house fonts in every document
+- **Two themes:** Service Green (now the default) and Match Device. Default, Sunset Orange and Ocean Blue are gone; anyone who had chosen one now sees Service Green.
+- **The logo's greens:** Service Green and Match Device use the colours of the Telemetry Systems AB logo: stamp green `#056013`, underline green `#1e7001`, near-black `#050902` (and lighter greens of the same hue in dark mode). PDFs and Excel files use them too, and so does the tab icon.
+- **Fonts:** every PDF embeds Montserrat for the title bar, headings and table headers and Segoe UI for the text (only the letters used, so files stay small). Segoe UI cannot be shipped with the application: put licensed `segoeui.ttf` / `segoeuib.ttf` in `/var/lib/itsm/fonts`; until then PDFs use Selawik, Microsoft's open-source stand-in with the same letter widths. PDFs now print accents, curly quotes, dashes and € as written. Excel files use Segoe UI for cells and Montserrat for titles and headers.
+- **Uploaded logos are tidied:** almost-white pixels become pure white, a faint line along an edge is removed, and the margins are trimmed. This removes the line that showed before the logo once it was tinted to the theme colour. A logo uploaded earlier is tidied when it is next shown, without uploading it again (PNG logos; JPEG logos are left as they are).
+- The sign-in artwork uses only greens.
+
 ## 1.29.0 — the product is now Helmsman, by Telemetry Systems AB
 - **New name:** "Service Operations (Ops)" is now **Helmsman** everywhere it is shown: sign-in page, menu, page footers, the manual, e-mails, PDF and Excel exports, the installer and the service descriptions.
 - **New mark:** a six-spoke ship's wheel (the helm) replaces the hexagon "S", in the menu, on the sign-in page and as the browser-tab icon.

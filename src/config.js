@@ -21,6 +21,7 @@ const config = {
   sessionSecret: process.env.SESSION_SECRET || '',
   sessionIdleMinutes: require('./lib/session').idleMinutes(process.env.SESSION_IDLE_MINUTES), // idle sign-out (an older hours-based setting is no longer read)
   storageDir: process.env.STORAGE_DIR || path.join(process.cwd(), 'storage'),
+  fontDir: process.env.FONT_DIR || '/var/lib/itsm/fonts', // 1.29.1: put licensed Segoe UI files here (segoeui.ttf, segoeuib.ttf) to use them in PDFs
   videoDir: process.env.VIDEO_DIR || path.join(process.cwd(), 'videos'), // the user guide videos (1.28.9), installed separately
   timezone: process.env.APP_TIMEZONE || 'Africa/Nairobi',
   smtp: {

@@ -37,6 +37,7 @@ async function setLogo(db, buf, actor) {
   if (buf.length > MAX_BYTES) throw new UserError('The logo must be at most 1 MB. Save a smaller version (a few hundred pixels wide is plenty).');
   let info;
   try { info = image.inspect(buf); image.forPdf(buf); } catch (e) { throw new UserError(e.message); }
+  try { const t = image.tidyLogo(buf); if (t.changed) { buf = t.buf; info = image.inspect(buf); } } catch (_) { /* keep the file as uploaded */ }
   if (info.width < 16 || info.height < 16) throw new UserError('The image is too small to be a logo.');
   const sha = crypto.createHash('sha256').update(buf).digest('hex');
   await db.query(
@@ -49,8 +50,13 @@ async function setLogo(db, buf, actor) {
 
 async function removeLogo(db) { await db.query('delete from branding_assets where id = 1'); invalidate(); }
 
+// a logo uploaded before 1.29.1 is tidied the first time it is read (once per logo, kept in memory)
+let tidyCache = null;
 async function logoFile(db) {
-  return (await db.query('select mime, data, sha256 from branding_assets where id = 1')).rows[0] || null;
+  const f = (await db.query('select mime, data, sha256 from branding_assets where id = 1')).rows[0] || null;
+  if (!f || f.mime !== 'image/png') return f;
+  if (!tidyCache || tidyCache.sha !== f.sha256) { let data = f.data; try { const t = image.tidyLogo(f.data); if (t.changed) data = t.buf; } catch (_) { /* as stored */ } tidyCache = { sha: f.sha256, data }; }
+  return { ...f, data: tidyCache.data };
 }
 
 /** What PDFs need: { name, image } (image prepared once per logo). */

@@ -54,7 +54,8 @@ test('pdf: valid structure, wrapping and pagination', () => {
   assert.deepEqual(pdf.wrap('one two three', 1000, 10, false), ['one two three']);
   assert.ok(pdf.wrap('word '.repeat(60), 200, 10, false).length > 3);
   assert.ok(pdf.wrap('x'.repeat(300), 100, 10, false).every((l) => pdf.width(l, 10, false) <= 100.5));
-  assert.equal(pdf.clean('a—b “q” €'), 'a-b "q" ?');
+  assert.equal(pdf.clean('a—b “q” €'), 'a—b “q” €', 'the embedded fonts have these characters (1.29.1)');
+  assert.equal(pdf.clean('x\u00a0→ y\u0007'), 'x -> y');
   const rows = Array.from({ length: 120 }, (_, i) => ({ a: `R${i}`, b: 'text '.repeat(10) }));
   const buf = pdf.document({ title: 'T', blocks: [{ type: 'heading', text: 'H' }, { type: 'kv', rows: [['k', 'v']] }, { type: 'table', columns: [{ header: 'A', key: 'a' }, { header: 'B', key: 'b', weight: 4 }], rows }] });
   const s = buf.toString('latin1');

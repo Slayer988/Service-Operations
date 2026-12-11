@@ -1,19 +1,19 @@
 'use strict';
-// Minimal PDF report writer: A4, built-in Helvetica, headings, paragraphs, key/value blocks and tables that wrap and paginate.
-// No dependencies. Text is limited to the Latin-1 range (other characters become "?").
+// Minimal PDF report writer: A4, headings, paragraphs, key/value blocks and tables that wrap and paginate. No dependencies.
+// 1.29.1: the house typefaces are embedded (lib/fonts.js): Montserrat for the title bar and headings, Segoe UI (or its stand-in Selawik)
+// for the text; only the letters a document uses are embedded. A character the font does not have prints as "?".
 const zlib = require('zlib');
+const ttf = require('./ttf');
+const fontsLib = require('./fonts');
 
-const W = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
-  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
-  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
-const MAP = { '—': '-', '–': '-', '‘': "'", '’': "'", '“': '"', '”': '"', '…': '...', '→': '->', '•': '\u0095', ' ': ' ', '≤': '<=', '≥': '>=' };
+let FONTS = null; // the fonts of the document being written (set by document())
+const MAP = { '→': '->', '≤': '<=', '≥': '>=', '\u00a0': ' ', '\u202f': ' ', '\u2009': ' ', '\u00ad': '' };
 function clean(s) {
-  return String(s === null || s === undefined ? '' : s).replace(/[—–‘’“”…→• ≤≥]/g, (c) => MAP[c])
-    .replace(/[\r\t]/g, ' ').replace(/[^\n\x20-\x7e¡-ÿ\u0095]/g, '?');
+  return String(s === null || s === undefined ? '' : s).replace(/[→≤≥\u00a0\u202f\u2009\u00ad]/g, (c) => MAP[c])
+    .replace(/[\r\t]/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, '');
 }
-const cw = (ch) => { const c = ch.charCodeAt(0); return c >= 32 && c <= 126 ? W[c - 32] : 556; };
-const width = (s, size, bold) => { let t = 0; for (const ch of s) t += cw(ch); return (t / 1000) * size * (bold ? 1.06 : 1); };
-const esc = (s) => s.replace(/[\\()]/g, (c) => `\\${c}`);
+const fontOf = (style) => { const F = FONTS || fontsLib.pdfFonts(); return style === 'h' ? F.heading : style === true || style === 'b' ? F.bold : F.body; };
+const width = (s, size, style) => { const f = fontOf(style).font; let t = 0; for (const ch of s) t += f.width1000(f.glyph(ch.codePointAt(0)) || f.glyph(63)); return (t / 1000) * size; };
 
 function wrap(text, maxW, size, bold) {
   const lines = [];
@@ -44,6 +44,13 @@ function wrap(text, maxW, size, bold) {
  *      | { type:'table', columns:[{header,key,weight?,align?:'right'}], rows:[{...}], empty?: text } | { type:'space', h }
  */
 function document(opts) {
+  FONTS = fontsLib.pdfFonts();
+  const used = { F1: new Map(), F2: new Map(), F3: new Map() }; // glyph id -> the text it stands for, per font (for the subset and copy and paste)
+  const hex = (s, style) => {
+    const key = style === 'h' ? 'F3' : style ? 'F2' : 'F1'; const f = fontOf(style).font; let out = '';
+    for (const ch of s) { const cp = ch.codePointAt(0); let g = f.glyph(cp); let t = ch; if (!g) { g = f.glyph(63); t = '?'; } used[key].set(g, t); out += g.toString(16).padStart(4, '0'); }
+    return `<${out}>`;
+  };
   // colours from the palette of the person's theme (lib/doc_theme.js); green when none is given
   const pal = opts.palette || require('./doc_theme').PALETTES.green; const rgb = require('./doc_theme').pdfRgb;
   const GREEN = rgb(pal.bar); const HEAD = rgb(pal.head); const RULE = rgb(pal.rule); const DARK = rgb(pal.dark); const LIGHT = rgb(pal.light); const GREY = rgb(pal.grey);
@@ -70,19 +77,19 @@ function document(opts) {
         if (brand.recolor) ops.push(`q /GSat gs 1 1 1 rg ${box} Q`, `q /GScr gs ${DARK} rg ${box} Q`);
         x = M + logo.w + 12;
       }
-      if (!logo && brand.name) text(x, PH - 8 - band / 2 - 4.5, clean(brand.name), 13, true, DARK);
+      if (!logo && brand.name) text(x, PH - 8 - band / 2 - 4.5, clean(brand.name), 13, 'h', DARK);
     }
     ops.push(`${GREEN} rg 0 ${PH - 30 - band} ${PW} 30 re f`);
-    text(M, PH - 20 - band, clean(opts.title || 'Report'), 13, true, '1 1 1');
+    text(M, PH - 20 - band, clean(opts.title || 'Report'), 13, 'h', '1 1 1');
     if (opts.subtitle) text(PW - M - width(clean(opts.subtitle), 9), PH - 19 - band, clean(opts.subtitle), 9, false, '1 1 1');
   }
-  function text(x, yy, s, size, bold, color) { ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${color || '0.06 0.1 0.07'} rg ${x.toFixed(2)} ${yy.toFixed(2)} Td (${esc(s)}) Tj ET`); }
+  function text(x, yy, s, size, bold, color) { ops.push(`BT /${bold === 'h' ? 'F3' : bold ? 'F2' : 'F1'} ${size} Tf ${color || '0.06 0.1 0.07'} rg ${x.toFixed(2)} ${yy.toFixed(2)} Td ${hex(s, bold)} Tj ET`); }
   function ensure(h) { if (y - h < M + 14) { pages.push(ops); newPage(); return true; } return false; }
   newPage();
   for (const b of opts.blocks || []) {
     if (b.type === 'space') { y -= b.h || 10; continue; }
     if (b.type === 'heading') {
-      ensure(84); y -= 8; text(M, y - 12, clean(b.text), 12.5, true, DARK); y -= 18;
+      ensure(84); y -= 8; text(M, y - 12, clean(b.text), 12.5, 'h', DARK); y -= 18;
       ops.push(`${RULE} RG 0.8 w ${M} ${y - 1} m ${PW - M} ${y - 1} l S`); y -= 8; continue;
     }
     if (b.type === 'p') {
@@ -101,7 +108,7 @@ function document(opts) {
     }
     if (b.type === 'pair') {                       // two blocks side by side: { left: { title, lines }, right: { title, lines } }
       const colW = (PW - 2 * M - 20) / 2;
-      const side = (blk) => [blk.title ? { t: blk.title, bold: true } : null, ...(blk.lines || []).flatMap((l) => wrap(l, colW, 10, false).map((t) => ({ t, bold: false })))].filter(Boolean);
+      const side = (blk) => [blk.title ? { t: blk.title, bold: 'h' } : null, ...(blk.lines || []).flatMap((l) => wrap(l, colW, 10, false).map((t) => ({ t, bold: false })))].filter(Boolean);
       const L = side(b.left || {}); const R = side(b.right || {});
       const h = Math.max(L.length, R.length) * 13.5 + 6;
       ensure(h);
@@ -128,10 +135,10 @@ function document(opts) {
       ws.forEach((w) => { xs.push(acc); acc += w; });
       const pad = 4; const size = 8.5;
       const drawHeader = () => {
-        const hl = cols.map((c, i) => wrap(c.header, ws[i] - 2 * pad, size, true)); const h = Math.max(...hl.map((l) => l.length)) * 11 + 8;
+        const hl = cols.map((c, i) => wrap(c.header, ws[i] - 2 * pad, size, 'h')); const h = Math.max(...hl.map((l) => l.length)) * 11 + 8;
         ensure(h + 24);
         ops.push(`${HEAD} rg ${M} ${y - h} ${avail} ${h} re f`);
-        hl.forEach((lines, i) => lines.forEach((ln, k) => text(c(i).align === 'right' ? xs[i] + ws[i] - pad - width(ln, size, true) : xs[i] + pad, y - 11 - k * 11, ln, size, true, '1 1 1')));
+        hl.forEach((lines, i) => lines.forEach((ln, k) => text(c(i).align === 'right' ? xs[i] + ws[i] - pad - width(ln, size, 'h') : xs[i] + pad, y - 11 - k * 11, ln, size, 'h', '1 1 1')));
         y -= h;
       };
       const c = (i) => cols[i];
@@ -152,7 +159,7 @@ function document(opts) {
 
   // assemble the file
   const objs = []; const add = (s) => { objs.push(s); return objs.length; };
-  const catalog = add(''); const pagesObj = add(''); const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'); const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const catalog = add(''); const pagesObj = add('');
   const generated = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
   let xobj = '';
   if (logo) {
@@ -162,17 +169,40 @@ function document(opts) {
     xobj = ` /XObject << /Im1 ${io} 0 R >>`;
     if (brand.recolor) xobj += ' /ExtGState << /GSat << /Type /ExtGState /BM /Saturation >> /GScr << /Type /ExtGState /BM /Screen >> >>';
   }
+  const who = (brand && brand.name) || opts.appName || 'Helmsman';
+  const foot = opts.footer ? `${who}  |  ${opts.footer}` : `${who}  |  generated ${generated}`;
+  const footers = pages.map((p, i) => {
+    const pg = `Page ${i + 1} of ${pages.length}`;
+    return `BT /F1 8 Tf ${GREY} rg ${M} 22 Td ${hex(clean(foot), false)} Tj ET BT /F1 8 Tf ${GREY} rg ${(PW - M - width(pg, 8, false)).toFixed(2)} 22 Td ${hex(pg, false)} Tj ET`;
+  });
+  // the fonts: a subset of each, with its widths and a map back to the text (so text can be searched and copied)
+  const tag = (k) => { let n = 0; for (const g of used[k].keys()) n = (n * 31 + g) % 308915776; let t = ''; for (let i = 0; i < 6; i++) { t += String.fromCharCode(65 + (n % 26)); n = Math.floor(n / 26); } return t; };
+  const fontObj = (k, F) => {
+    const f = F.font; const glyphs = [...used[k].keys()].sort((a, b) => a - b);
+    const file = zlib.deflateSync(ttf.subset(f, glyphs));
+    const ff = add({ stream: file, dict: `/Length ${file.length} /Filter /FlateDecode` });
+    const base = `${tag(k)}+${F.name}`; const m = f.metrics;
+    const fd = add(`<< /Type /FontDescriptor /FontName /${base} /Flags 32 /FontBBox [${m.bbox.join(' ')}] /ItalicAngle 0 /Ascent ${m.ascent} /Descent ${m.descent} /CapHeight ${m.capHeight} /StemV 80 /FontFile2 ${ff} 0 R >>`);
+    const w = glyphs.map((g) => `${g} [${Math.round(f.width1000(g))}]`).join(' ');
+    const cid = add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${base} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${fd} 0 R /DW 500 /W [${w}] /CIDToGIDMap /Identity >>`);
+    const u16 = (t) => { let o = ''; for (let i = 0; i < t.length; i++) o += t.charCodeAt(i).toString(16).padStart(4, '0'); return o; };
+    const pairs = glyphs.map((g) => `<${g.toString(16).padStart(4, '0')}> <${u16(used[k].get(g))}>`);
+    let body = ''; for (let i = 0; i < pairs.length; i += 100) { const chunk = pairs.slice(i, i + 100); body += `${chunk.length} beginbfchar\n${chunk.join('\n')}\nendbfchar\n`; }
+    const cmap = Buffer.from(`/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${body}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`, 'latin1');
+    const tu = add({ stream: cmap, dict: `/Length ${cmap.length}` });
+    return add(`<< /Type /Font /Subtype /Type0 /BaseFont /${base} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${tu} 0 R >>`);
+  };
+  const fontRes = Object.entries({ F1: FONTS.body, F2: FONTS.bold, F3: FONTS.heading }).filter(([k]) => used[k].size).map(([k, F]) => `/${k} ${fontObj(k, F)} 0 R`).join(' ');
   const kids = pages.map((p, i) => {
-    const who = (brand && brand.name) || opts.appName || 'Helmsman';
-    const foot = opts.footer ? `${who}  |  ${opts.footer}` : `${who}  |  generated ${generated}`;
-    const footer = `BT /F1 8 Tf ${GREY} rg ${M} 22 Td (${esc(clean(foot))}) Tj ET BT /F1 8 Tf ${GREY} rg ${PW - M - 50} 22 Td (Page ${i + 1} of ${pages.length}) Tj ET`;
-    const content = Buffer.from(`${p.join('\n')}\n${footer}`, 'latin1'); const z = zlib.deflateSync(content);
+    const content = Buffer.from(`${p.join('\n')}\n${footers[i]}`, 'latin1'); const z = zlib.deflateSync(content);
     const cobj = add({ stream: z, dict: `/Length ${z.length} /Filter /FlateDecode` });
-    return add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${PW.toFixed(2)} ${PH.toFixed(2)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xobj} >> /Contents ${cobj} 0 R >>`);
+    return add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${PW.toFixed(2)} ${PH.toFixed(2)}] /Resources << /Font << ${fontRes} >>${xobj} >> /Contents ${cobj} 0 R >>`);
   });
   objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
   objs[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;
-  const info = add(`<< /Title (${esc(clean(opts.title || 'Report'))}) /Producer (Helmsman - Telemetry Systems AB) >>`);
+  const utf16 = (t) => { let o = 'FEFF'; for (let i = 0; i < t.length; i++) o += t.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase(); return `<${o}>`; };
+  const info = add(`<< /Title ${utf16(clean(opts.title || 'Report'))} /Producer (Helmsman - Telemetry Systems AB) >>`);
+  FONTS = null;
   const parts = [Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1')]; const offsets = []; let pos = parts[0].length;
   objs.forEach((o, i) => {
     offsets.push(pos);

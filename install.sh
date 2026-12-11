@@ -157,8 +157,8 @@ set_env APP_TIMEZONE "$TZONE"
 set_env PGHOST /var/run/postgresql; set_env PGUSER "$APP_USER"; set_env PGDATABASE itsm
 set_env STORAGE_DIR "$DATA_DIR/storage"
 chown root:"$APP_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
-set_env VIDEO_DIR "$DATA_DIR/videos"
-mkdir -p "$DATA_DIR/storage" "$DATA_DIR/videos"; chown -R "$APP_USER":"$APP_USER" "$DATA_DIR"; chmod 750 "$DATA_DIR" "$DATA_DIR/storage"
+set_env VIDEO_DIR "$DATA_DIR/videos"; set_env FONT_DIR "$DATA_DIR/fonts"
+mkdir -p "$DATA_DIR/storage" "$DATA_DIR/videos" "$DATA_DIR/fonts"; chown -R "$APP_USER":"$APP_USER" "$DATA_DIR"; chmod 750 "$DATA_DIR" "$DATA_DIR/storage"
 if [ -n "$VIDEOS" ]; then
   # only the films themselves are taken from the archive (ops-guide-*.mp4), owned by root and readable by the service
   say "Installing the user guide videos from $(basename "$VIDEOS")"

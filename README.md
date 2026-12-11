@@ -23,6 +23,13 @@ tar xzf service-operations-<version>.tar.gz && cd service-operations
 Options: `--no-tls` (plain HTTP, testing only), `--cert F --key F` (your certificate; otherwise a self-signed one is made),
 `--demo` (sample customers and users), `--skip-tests`, `--offline-bundle FILE`, `--with-clamav` (virus scanning, see below).
 
+**Fonts (1.29.1).** Every document Helmsman produces uses **Montserrat** for titles and headings and **Segoe UI** for text. Montserrat
+ships with the application (SIL Open Font License) and is embedded in every PDF. Segoe UI belongs to Microsoft and may not be shipped
+with the application: copy `segoeui.ttf` and `segoeuib.ttf` from a licensed Windows computer (`C:\Windows\Fonts`) into
+`/var/lib/itsm/fonts` (`FONT_DIR`) and PDFs use it at once. Until then PDFs use **Selawik**, Microsoft's open-source stand-in for
+Segoe UI with the same letter widths. Excel files name Montserrat and Segoe UI, and the reader's computer draws them (Segoe UI is on
+every Windows computer; Montserrat is shown if installed, else a similar font).
+
 **User guide videos (1.28.9).** Sixteen narrated videos, one per role, play inside the application under **Help (?) → Prefer to watch?**
 (`/manual/videos`): each person sees the video for their role first, staff may watch every role's, customers only the two customer videos.
 The films (about 110 MB) ship separately as `service-operations-videos-<version>.tar.gz`: put it next to `install.sh` (or in the folder
@@ -202,7 +209,7 @@ disabled in AD and ends their sessions; it does nothing at all when the director
 * **Asset register** (1.24.0): equipment, licences and subscriptions per customer site (tables `assets`, `asset_events`, `ticket_assets`), with warranty and expiry dates, linked to CSIDs, contracts, suppliers, purchase orders and tickets; CSV import at `/assets/import` (template provided, all-or-nothing); customers see theirs under *Our Equipment* in the portal.
 * **Approvals** (1.23.0): quotes above a limit or discount are approved before they are sent, and purchase orders before they are issued (a second approver for large orders). Limits per currency, the discount and the approving roles are in Settings → Approvals; requests and decisions are in the table `approvals`, each item's history and the audit log. Nobody approves their own item, and a change after approval withdraws it.
 * **Company branding** (1.22.0): Settings → Company branding takes the company logo (PNG or JPEG, up to 1 MB, stored in the database table `branding_assets`, so it is included in the normal database backup) and the company name. The logo appears on the sign-in page, in the menu, on the portal and request pages and at the top of every PDF; the name in page titles, footers and Excel titles. The logo is served at `/branding/logo` without signing in (the sign-in page needs it).
-* **Themes**: five: **Default** (the company colours: deep navy, teal and mint, with red headings; it is what everyone sees until they choose another), Service Green, Sunset Orange, Match Device, Ocean Blue (Midnight Dark was removed in 1.20.0). Each person changes theme only with the **palette icon next to the notification bell**; the choice is kept for that person (and in the browser, so the
+* **Themes**: two (1.29.1), in the Telemetry Systems AB greens: **Service Green** (the default) and **Match Device** (green by day, dark when the device is in dark mode). People switch with the palette icon next to the notification bell.
   sign-in page matches). Dark mode also applies to charts, tables and forms. **Side menu**: the button at the left of the top bar collapses it to icons only (tooltips show the names) and remembers the choice.
   **Error pages** show the status code in a colour: amber for something to correct (400, 413, 429), red outline for "not allowed" (401, 403), blue for "not found" (404), solid red for a fault on our side (5xx); message banners use
   green, blue, amber and red the same way.
@@ -288,7 +295,7 @@ If the install was made without a passphrase (an older install that was never re
 * MFA enrolment is by typing the key (no QR, no recovery codes; an administrator resets MFA). Directory users cannot change their password here, by design.
 * Directory sign-in is for staff only and only for imported people; no SSO/SAML/OIDC; AD groups are not used.
 * Knowledge Base: one shared set of customer articles (no per-customer articles), no images or file attachments in articles, no e-mail reminder when an article is due for review (the list shows it), and the search box in the top bar still searches tickets only.
-* No mobile/offline app. The PDF writer uses the built-in Helvetica font (Latin text). SLA targets and seeded mailbox addresses are placeholders.
+* No mobile/offline app. Documents use Montserrat for titles and headings and Segoe UI for text (see *Fonts* below). SLA targets and seeded mailbox addresses are placeholders.
 
 ## 10. Requirements coverage
 

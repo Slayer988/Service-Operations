@@ -126,4 +126,61 @@ function forPdf(buf) {
   };
 }
 
-module.exports = { inspect, decodePng, forPdf };
+// 1.29.1: tidy an uploaded PNG logo. Almost-white pixels become pure white (a logo is tinted to the theme colour, and an off-white
+// background or edge would show as a coloured box or line), faint lines along the edges are dropped, and the margins are trimmed to
+// the logo itself with a little room around it. JPEG logos are left as they are.
+const CRC = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+function crc32(b) { let c = -1; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ -1) >>> 0; }
+function encodePng(w, h, rgba, withAlpha) {
+  const ch = withAlpha ? 4 : 3; const raw = Buffer.alloc((w * ch + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < ch; k++) raw[y * (w * ch + 1) + 1 + x * ch + k] = rgba[(y * w + x) * 4 + k];
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type, 'latin1'), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = withAlpha ? 6 : 2;
+  return Buffer.concat([PNG_SIG, chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** { buf, changed }: the tidied PNG, or the file unchanged (a JPEG, or nothing to tidy). */
+function tidyLogo(buf) {
+  if (inspect(buf).type !== 'png') return { buf, changed: false };
+  const d = decodePng(buf); const { width: w, height: h } = d; const n = w * h; const rgba = Buffer.alloc(n * 4);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) rgba[i * 4 + k] = d.colors === 1 ? d.pixels[i] : d.pixels[i * 3 + k];
+    rgba[i * 4 + 3] = d.alpha ? d.alpha[i] : 255;
+  }
+  let whitened = 0;
+  const ink = new Uint8Array(n);                     // 1 = part of the logo
+  for (let i = 0; i < n; i++) {
+    const a = rgba[i * 4 + 3]; const lo = Math.min(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]);
+    if (a >= 16 && lo >= 232 && lo < 255) { rgba[i * 4] = 255; rgba[i * 4 + 1] = 255; rgba[i * 4 + 2] = 255; whitened += 1; }
+    ink[i] = a >= 16 && Math.min(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]) < 232 ? 1 : 0;
+  }
+  const col = (x, y0, y1) => { let c = 0; for (let y = y0; y < y1; y++) c += ink[y * w + x]; return c; };
+  const row = (y, x0, x1) => { let c = 0; for (let x = x0; x < x1; x++) c += ink[y * w + x]; return c; };
+  let x0 = 0; let x1 = w; let y0 = 0; let y1 = h;
+  // a thin line along an edge: at most 3 pixels thick, within the outer 8%, with at least 4 clear pixels between it and the logo
+  const edge = (count, from, step, limit, size) => {
+    let i = from; const end = from + step * Math.max(4, Math.round(size * 0.08));
+    while (i !== end && count(i) === 0) i += step;
+    let t = 0; while (t < 3 && i + step * t !== end && count(i + step * t) > 0) t += 1;
+    let gap = 0; while (gap < 4 && i + step * (t + gap) !== limit && count(i + step * (t + gap)) === 0) gap += 1;
+    return t > 0 && t <= 3 && gap >= 4 ? i + step * (t + gap) : from;
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    x0 = edge((x) => col(x, y0, y1), x0, 1, x1, w); x1 = edge((x) => col(x, y0, y1), x1 - 1, -1, x0 - 1, w) + 1;
+    y0 = edge((y) => row(y, x0, x1), y0, 1, y1, h); y1 = edge((y) => row(y, x0, x1), y1 - 1, -1, y0 - 1, h) + 1;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < x0 || x >= x1 || y < y0 || y >= y1) { const i = y * w + x; ink[i] = 0; rgba[i * 4] = 255; rgba[i * 4 + 1] = 255; rgba[i * 4 + 2] = 255; }
+  // the logo's own box, with room around it
+  let bx0 = w; let bx1 = -1; let by0 = h; let by1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  if (bx1 < 0) return { buf, changed: false };     // nothing but background: leave it to the size checks
+  const pad = Math.max(2, Math.round(Math.max(bx1 - bx0, by1 - by0) * 0.03));
+  bx0 = Math.max(0, bx0 - pad); by0 = Math.max(0, by0 - pad); bx1 = Math.min(w - 1, bx1 + pad); by1 = Math.min(h - 1, by1 + pad);
+  const cw = bx1 - bx0 + 1; const chh = by1 - by0 + 1;
+  if (!whitened && cw === w && chh === h) return { buf, changed: false };
+  const out = Buffer.alloc(cw * chh * 4);
+  for (let y = 0; y < chh; y++) rgba.copy(out, y * cw * 4, ((by0 + y) * w + bx0) * 4, ((by0 + y) * w + bx0 + cw) * 4);
+  return { buf: encodePng(cw, chh, out, !!d.alpha), changed: true };
+}
+
+module.exports = { inspect, decodePng, forPdf, tidyLogo };

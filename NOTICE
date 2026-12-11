@@ -5,3 +5,8 @@ Helmsman (formerly "Service Operations (Ops)") is a multi-tenant service operati
 service desk, SLAs, customer portal, contracts, tenders, pipeline, projects, procurement and finance.
 
 The licence terms are in the LICENSE file. Third-party packages in node_modules keep their own copyright and licences.
+
+Fonts shipped in src/fonts (SIL Open Font License 1.1, licence texts beside them):
+  Montserrat, Copyright 2011 The Montserrat Project Authors.
+  Selawik, Copyright 2015 Microsoft Corporation (Reserved Font Name Selawik). Built unmodified from Microsoft's published sources.
+Segoe UI is a Microsoft font and is not included; see README, Fonts.

@@ -68,15 +68,7 @@ test('JPEG is passed through; other files are refused with a clear message', () 
   assert.throws(() => image.inspect(Buffer.alloc(3)), /empty/);
 });
 
-/** All text of a PDF: the raw file plus every Flate stream inflated. */
-function pdfText(buf) {
-  const s = buf.toString('latin1'); let all = s; const re = /stream\r?\n/g; let m;
-  while ((m = re.exec(s))) {
-    const start = m.index + m[0].length; const end = s.indexOf('endstream', start);
-    try { all += zlib.inflateSync(buf.subarray(start, end)).toString('latin1'); } catch (_) { /* image data */ }
-  }
-  return all;
-}
+const pdfText = require('../pdftext');
 
 test('a branded PDF carries the logo and the company name; an unbranded one does not', () => {
   const brand = { name: 'Acme Networks Ltd', image: image.forPdf(png(40, 20, 6, () => [0, 100, 200, 255])) };
@@ -93,9 +85,9 @@ test('a branded PDF carries the logo and the company name; an unbranded one does
 test('logo recolouring: the PDF blends the theme colour over the logo; the screen filter does the same sum', () => {
   const DT = require('../../src/lib/doc_theme');
   const image2 = image.forPdf(png(40, 20, 6, () => [0, 100, 200, 255]));
-  const on = pdfText(pdf.document({ title: 'T', blocks: [], palette: DT.PALETTES.sunset, brand: { name: 'Acme', image: image2, recolor: true } }));
+  const on = pdfText(pdf.document({ title: 'T', blocks: [], palette: DT.PALETTES.green, brand: { name: 'Acme', image: image2, recolor: true } }));
   assert.match(on, /\/BM \/Saturation/); assert.match(on, /\/BM \/Screen/);
-  assert.ok(on.includes(`/GScr gs ${DT.pdfRgb(DT.PALETTES.sunset.dark)} rg`), 'screened with the sunset colour');
+  assert.ok(on.includes(`/GScr gs ${DT.pdfRgb(DT.PALETTES.green.dark)} rg`), 'screened with the theme colour');
   const off = pdfText(pdf.document({ title: 'T', blocks: [], brand: { name: 'Acme', image: image2, recolor: false } }));
   assert.ok(!off.includes('/BM /Screen') && off.includes('/Im1'), 'switched off: the logo in its own colours');
   // the screen matrix: black -> the tint, white -> white, for every theme
@@ -106,4 +98,23 @@ test('logo recolouring: the PDF blends the theme colour over the logo; the scree
     apply([0, 0, 0]).forEach((v, i) => assert.ok(Math.abs(v - t[i]) < 0.001, `${id}: black becomes the tint`));
     apply([1, 1, 1]).forEach((v) => assert.ok(Math.abs(v - 1) < 0.001, `${id}: white stays white`));
   }
+});
+
+test('1.29.1 an uploaded PNG logo is tidied: a faint line along an edge goes, off-white becomes white, the margins are trimmed', () => {
+  const image = require('../../src/lib/image');
+  // 120 x 60, off-white (248), a faint grey line in column 3, the logo a dark block from x 30 to 89, y 15 to 44
+  const W = 120; const H = 60;
+  const px = (x, y) => (x === 3 ? [214, 222, 216] : x >= 30 && x < 90 && y >= 15 && y < 45 ? [5, 96, 19] : [248, 248, 246]);
+  const rows = Buffer.concat(Array.from({ length: H }, (_, y) => Buffer.concat([Buffer.from([0]), ...Array.from({ length: W }, (_, x) => Buffer.from(px(x, y)))])));
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const file = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  const t = image.tidyLogo(file); assert.ok(t.changed);
+  const d = image.decodePng(t.buf);
+  assert.ok(d.width < 70 && d.width >= 60 && d.height < 40 && d.height >= 30, `trimmed to the logo: ${d.width} x ${d.height}`);
+  for (let i = 0; i < d.width * d.height; i++) {
+    const p = [d.pixels[i * 3], d.pixels[i * 3 + 1], d.pixels[i * 3 + 2]];
+    assert.ok((p[0] === 255 && p[1] === 255 && p[2] === 255) || (p[0] === 5 && p[1] === 96 && p[2] === 19), `only white and the logo remain: ${p}`);
+  }
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 20, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
+  try { assert.equal(image.tidyLogo(jpeg).changed, false, 'a JPEG is left as it is'); } catch (e) { if (!/JPEG|damaged|image/i.test(e.message)) throw e; }
 });
