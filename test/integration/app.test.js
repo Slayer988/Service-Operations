@@ -3068,9 +3068,11 @@ test('1.28.7 S13: refused actions and rejected form tokens are in the audit log'
   const fin = await mkUser('s13@t.local', 'S13 Finance', 'staff', 'finance');
   const c = new Client(); await c.login(fin.email);
   assert.equal((await c.get('/admin/users')).status, 403);
-  assert.ok((await q(`select 1 from audit_log where action = 'access_denied' and actor_id = $1 and entity_id = 'GET /admin/users'`, [fin.id])).rows.length);
-  assert.equal((await c.req('POST', '/account/theme', { _csrf: 'forged', theme: 'default' })).status, 403);
-  assert.ok((await q(`select 1 from audit_log where action = 'csrf_rejected' and entity_id = 'POST /account/theme' and detail like $1`, [`%user ${fin.id}%`])).rows.length);
+  // the audit entry is written just after the refusal is sent, so wait for it (up to 3 s)
+  const soon = async (sql, params) => { for (let i = 0; i < 30; i++) { if ((await q(sql, params)).rows.length) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+  assert.ok(await soon(`select 1 from audit_log where action = 'access_denied' and actor_id = $1 and entity_id = 'GET /admin/users'`, [fin.id]));
+  assert.equal((await c.req('POST', '/account/theme', { _csrf: 'forged', theme: 'green' })).status, 403);
+  assert.ok(await soon(`select 1 from audit_log where action = 'csrf_rejected' and entity_id = 'POST /account/theme' and detail like $1`, [`%user ${fin.id}%`]));
 });
 
 test('1.28.7 S14, S15: Administration warns about unencrypted connections and active demo accounts', async () => {
