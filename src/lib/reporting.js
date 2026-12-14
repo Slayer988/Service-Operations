@@ -39,8 +39,11 @@ function send(res, format, report, user) {
   }
   const blocks = [];
   if (report.summary && report.summary.length) blocks.push({ type: 'kv', rows: report.summary });
-  blocks.push({ type: 'table', columns: report.columns.map((c) => ({ header: c.header, key: c.key, weight: c.weight || 1, align: c.type === 'money' || c.type === 'integer' || c.type === 'percent' ? 'right' : undefined })),
-    rows: report.rows.map((r) => Object.fromEntries(report.columns.map((c) => [c.key, plain(r[c.key], c)]))), empty: 'No records match this report.' });
+  // a column marked pdf: false is in Excel and CSV only (1.29.3: a page has room for about a dozen columns)
+  const cols = report.columns.filter((c) => c.pdf !== false);
+  if (cols.length < report.columns.length) blocks.push({ type: 'p', text: `This PDF leaves out ${report.columns.filter((c) => c.pdf === false).map((c) => c.header.toLowerCase()).join(', ')}: the Excel and CSV downloads have every column.` });
+  blocks.push({ type: 'table', columns: cols.map((c) => ({ header: c.header, key: c.key, weight: c.weight || 1, align: c.type === 'money' || c.type === 'integer' || c.type === 'percent' ? 'right' : undefined })),
+    rows: report.rows.map((r) => Object.fromEntries(cols.map((c) => [c.key, plain(r[c.key], c)]))), empty: 'No records match this report.' });
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${base}.pdf"` });
   res.send(pdf.document({ title: report.title, subtitle: report.subtitle, appName: config.appName, blocks, palette: docTheme.palette(user), brand }));
   return true;

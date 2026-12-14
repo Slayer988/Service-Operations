@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29.3 — the Ticket register records what was raised
+- The **Ticket register** report (Reports, Ticket volume and trends) now has **Subject** and **Details**: the description given when the request or incident was raised. Line breaks and runs of spaces become single spaces; text longer than 1,000 characters is cut with "…" (the full text is on the ticket). On screen the details show three lines (the rest on hover); Excel, CSV and PDF carry the text.
+- The register's PDF fits the page: queue, due times, response and resolution times and the breach notes are left out of the PDF only (it says so at the top); Excel and CSV have every column. Reports can now mark any column as left out of PDFs.
+
 ## 1.29.2 — quote to invoice made visible; the logo in its own colours
 - **Every quote says whether it can be invoiced**, for those who raise invoices: an accepted quote has **Invoice this quote**; a sent (or expired) quote has **Accepted: invoice it**, which marks it accepted by the customer and opens the new invoice with the quote's lines; once invoiced, the quote links to its invoice. A draft, a quote for a prospect (not yet a customer) or a closed quote says why it cannot be invoiced. Sales staff see "finance can invoice it now" on an accepted quote.
 - **Invoices** lists the accepted quotes not yet invoiced, each with Invoice it.

@@ -215,6 +215,7 @@ function sections(user) {
           'Open a report. Choose the period, and filter by customer, queue or priority when the report offers it.',
           'Read it on screen, or download it as **CSV**, **Excel** or **PDF** with the buttons at the top.',
         ] },
+        { tip: 'The **Ticket register** (volume and trends) lists every ticket with what was raised: its **Subject** and **Details** (the description given when it was raised, up to 1,000 characters; the full text is on the ticket). Its PDF leaves out a few columns to fit the page; Excel and CSV have every column.' },
         { tip: 'Downloads are recorded in the audit log. Reports show only what your role may see.' },
       ],
     },

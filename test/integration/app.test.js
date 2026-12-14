@@ -3221,3 +3221,20 @@ test('1.29.1 quote to invoice: the quote page always says whether and how it can
   assert.ok(page.includes(`href="/invoices/${invId}"`) && !page.includes('Invoice this quote'), 'once invoiced, the quote links to its invoice');
   assert.equal((await fin.post(`/quotes/${sent.id}/invoice`, {})).location, `/invoices/${invId}`);
 });
+
+test('1.29.3 the Ticket register shows what was raised: the subject and the details (the description), cut at 1,000 characters', async () => {
+  const m = new Client(); await m.login(ctx.manager.email);
+  const long = `Printer on floor 3 jams.\n\nSteps: open tray 2,   feed A4.\t${'More detail. '.repeat(120)}END-OF-TEXT`;
+  const t = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'REG-DETAIL printer jam', description: long, requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  const short = await mk({ customerId: ctx.A.c.id, csidId: ctx.A.cs.id, serviceId: ctx.A.sv.id, subject: 'REG-DETAIL short', description: 'Mouse not working,\n"wireless" one', requester: { id: ctx.aUser.id, email: ctx.aUser.email, name: 'x' } });
+  const csv = (await m.get('/reports/tickets?format=csv')).text;
+  assert.ok(csv.split('\n')[0].includes('Subject,Details'), 'two new columns');
+  assert.ok(csv.includes('REG-DETAIL printer jam') && csv.includes('Printer on floor 3 jams. Steps: open tray 2, feed A4. More detail.'), 'line breaks and runs of spaces become single spaces');
+  assert.ok(!csv.includes('END-OF-TEXT') && csv.includes('…'), 'a long description is cut, with an ellipsis');
+  assert.ok(csv.includes('"Mouse not working, ""wireless"" one"'), 'quoted properly in CSV');
+  const page = (await m.get('/reports/tickets')).text;
+  assert.ok(page.includes('class="clamp3"') && page.includes('Details: the description given when the ticket was raised'));
+  assert.equal((await m.get('/reports/tickets?format=xlsx')).status, 200);
+  assert.ok((await m.get('/reports/tickets?format=pdf')).text.startsWith('%PDF'));
+  assert.ok(t.ref && short.ref);
+});

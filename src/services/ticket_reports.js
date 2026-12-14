@@ -20,6 +20,8 @@ const CATEGORIES = [
 
 // A ticket's response / resolution was met (true), missed (false) or is still running (null).
 // A target missed once stays missed (sla_breaches), even when the ticket was reopened and its due time recalculated.
+// 1.29.3: the Ticket register shows what was raised: the subject and the description ("Details"), cut at this length
+const DETAIL_MAX = 1000;
 const RESP = `case when t.response_due is null then null when (t.sla_breaches ? 'response') then false when t.responded_at is not null then t.responded_at <= t.response_due when now() > t.response_due then false else null end`;
 const RESO = `case when t.resolution_due is null then null when (t.sla_breaches ? 'resolution') then false when t.resolved_at is not null then t.resolved_at <= t.resolution_due when now() > t.resolution_due then false else null end`;
 const OPEN = `('new','open','in_progress','pending_customer','pending_vendor','restored')`;
@@ -55,20 +57,23 @@ const C = {
 const REPORTS = {
   // ------------------------------------------------------------------ ticket volume and trends
   tickets: {
-    category: 'volume', title: 'Ticket register', description: 'Every ticket in the period with its SLA result: the full ticket-level export.', period: true,
+    category: 'volume', title: 'Ticket register', description: 'Every ticket in the period with what was raised (subject and details) and its SLA result: the full ticket-level export.', period: true,
     async run(q, user, p) {
       const s = scope(user, p);
       const rows = (await q(
         `select t.ref, coalesce(c.name, '(unverified)') as customer, t.type, t.queue, t.category, t.priority, t.status, ${ts('t.created_at', s)} as created,
+                t.subject, left(regexp_replace(t.description, '\\s+', ' ', 'g'), ${DETAIL_MAX} + 1) as details,
                 ${ts('t.response_due', s)} as response_due, ${ts('t.responded_at', s)} as responded, case ${RESP} when true then 'Met' when false then 'Missed' else '' end as response_result,
                 ${ts('t.resolution_due', s)} as resolution_due, ${ts('t.resolved_at', s)} as resolved, case ${RESO} when true then 'Met' when false then 'Missed' else '' end as resolution_result,
                 t.satisfaction, t.breach_cause, t.breach_action
-           from tickets t left join customers c on c.id = t.customer_id where ${s.where} order by t.created_at limit 20000`, s.params)).rows.map((r) => statusOf(prio(r)));
-      return { subtitle: `Created ${p.from} to ${p.to}`, summary: [['Tickets', rows.length]], rows,
-        columns: [C.ref, C.customer, C.type, { key: 'queue', header: 'Queue', width: 12 }, { key: 'category', header: 'Category', width: 16 }, C.prio, C.status, { key: 'created', header: 'Created', width: 16 },
-          { key: 'response_due', header: 'Response due', width: 16 }, { key: 'responded', header: 'Responded', width: 16 }, { key: 'response_result', header: 'Response', width: 10 },
-          { key: 'resolution_due', header: 'Resolution due', width: 16 }, { key: 'resolved', header: 'Resolved', width: 16 }, { key: 'resolution_result', header: 'Resolution', width: 10 },
-          C.int('satisfaction', 'Rating', 8), { key: 'breach_cause', header: 'Breach cause', width: 24 }, { key: 'breach_action', header: 'Corrective action', width: 24 }] };
+           from tickets t left join customers c on c.id = t.customer_id where ${s.where} order by t.created_at limit 20000`, s.params)).rows.map((r) => statusOf(prio(r)))
+        .map((r) => ({ ...r, details: r.details.length > DETAIL_MAX ? `${r.details.slice(0, DETAIL_MAX).trimEnd()}…` : r.details }));
+      return { subtitle: `Created ${p.from} to ${p.to}. Details: the description given when the ticket was raised (up to ${DETAIL_MAX.toLocaleString('en-GB')} characters; the full text is on the ticket).`, summary: [['Tickets', rows.length]], rows,
+        columns: [{ ...C.ref, weight: 1.6 }, { ...C.customer, weight: 1.8 }, C.type, { key: 'queue', header: 'Queue', width: 12, pdf: false }, { key: 'category', header: 'Category', width: 16, weight: 1.4 }, { ...C.prio, weight: 1.3 }, { ...C.status, weight: 1.3 }, { key: 'created', header: 'Created', width: 16, weight: 1.4 },
+          { ...C.subject, weight: 2.4 }, { key: 'details', header: 'Details', width: 60, weight: 3.5, wrap: true },
+          { key: 'response_due', header: 'Response due', width: 16, pdf: false }, { key: 'responded', header: 'Responded', width: 16, pdf: false }, { key: 'response_result', header: 'Response', width: 10, weight: 1.45 },
+          { key: 'resolution_due', header: 'Resolution due', width: 16, pdf: false }, { key: 'resolved', header: 'Resolved', width: 16, pdf: false }, { key: 'resolution_result', header: 'Resolution', width: 10, weight: 1.55 },
+          C.int('satisfaction', 'Rating', 8), { key: 'breach_cause', header: 'Breach cause', width: 24, pdf: false }, { key: 'breach_action', header: 'Corrective action', width: 24, pdf: false }] };
     },
   },
   trend: {
@@ -151,7 +156,7 @@ const REPORTS = {
           ${ts('t.resolution_due', s)} as resolution_due, ${ts('t.resolved_at', s)} as resolved, t.breach_cause, t.breach_action
         from tickets t left join customers c on c.id = t.customer_id where ${s.where} and (${RESP} is false or ${RESO} is false) order by t.created_at desc limit 5000`, s.params)).rows.map((r) => statusOf(prio(r)));
       return { subtitle: `Created ${p.from} to ${p.to}`, summary: [['Breached tickets', rows.length], ['Without a recorded cause', rows.filter((r) => !r.breach_cause).length]], rows,
-        columns: [C.ref, C.customer, C.prio, C.status, C.subject, { key: 'response_result', header: 'Response', width: 10 }, { key: 'resolution_result', header: 'Resolution', width: 10 }, { key: 'resolution_due', header: 'Resolution due', width: 16 }, { key: 'resolved', header: 'Resolved', width: 16 },
+        columns: [C.ref, C.customer, C.prio, C.status, C.subject, { key: 'response_result', header: 'Response', width: 10, weight: 1.45 }, { key: 'resolution_result', header: 'Resolution', width: 10, weight: 1.55 }, { key: 'resolution_due', header: 'Resolution due', width: 16 }, { key: 'resolved', header: 'Resolved', width: 16 },
           { key: 'breach_cause', header: 'Cause', width: 26, weight: 2 }, { key: 'breach_action', header: 'Corrective action', width: 26, weight: 2 }] };
     },
   },
